@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
 """CBT SMAICH Offline LAN Server. Python 3.10+, standard library only."""
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from socketserver import ThreadingMixIn
 from urllib.parse import urlparse
 from pathlib import Path
-import sqlite3, json, os, secrets, hashlib, hmac, time, mimetypes, argparse
+import sqlite3, json, os, secrets, hashlib, hmac, time, mimetypes, argparse, threading, collections
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / "data" / "cbt_offline.db"
 WEB = ROOT / "web"
 SESSIONS = {}
+SESSION_TTL = 8 * 60 * 60
+LOGIN_FAILURES = collections.defaultdict(collections.deque)
+LOGIN_LOCK = threading.Lock()
 DB.parent.mkdir(exist_ok=True)
 
 def connect():
-    c = sqlite3.connect(DB)
+    c = sqlite3.connect(DB, timeout=30, check_same_thread=True)
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA foreign_keys=ON")
+    c.execute("PRAGMA busy_timeout=30000")
+    c.execute("PRAGMA synchronous=NORMAL")
+    c.execute("PRAGMA cache_size=-20000")
     return c
 
 def hash_pw(pw, salt=None):
@@ -37,9 +44,46 @@ def init_db():
         CREATE TABLE IF NOT EXISTS exams(id INTEGER PRIMARY KEY, title TEXT NOT NULL, subject TEXT NOT NULL, grade TEXT DEFAULT '', duration INTEGER NOT NULL DEFAULT 60, question_ids TEXT NOT NULL DEFAULT '[]', active INTEGER DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS attempts(id INTEGER PRIMARY KEY, exam_id INTEGER NOT NULL, user_id INTEGER NOT NULL, answers TEXT NOT NULL DEFAULT '{}', score REAL, submitted INTEGER DEFAULT 0, started_at TEXT DEFAULT CURRENT_TIMESTAMP, submitted_at TEXT, UNIQUE(exam_id,user_id), FOREIGN KEY(exam_id) REFERENCES exams(id), FOREIGN KEY(user_id) REFERENCES users(id));
         """)
+        c.executescript("""
+        CREATE INDEX IF NOT EXISTS idx_exams_active_grade ON exams(active, grade);
+        CREATE INDEX IF NOT EXISTS idx_attempts_exam_submitted ON attempts(exam_id, submitted);
+        CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts(user_id);
+        CREATE INDEX IF NOT EXISTS idx_questions_subject_grade ON questions(subject, grade);
+        """)
         if not c.execute("SELECT 1 FROM users WHERE username='admin'").fetchone():
             c.execute("INSERT INTO users(username,name,role,password_hash) VALUES(?,?,?,?)",("admin","Administrator CBT","admin",hash_pw("admin123")))
         c.commit()
+    with connect() as c: c.execute("PRAGMA journal_mode=WAL")
+
+def login_blocked(key, limit, window):
+    now=time.time()
+    with LOGIN_LOCK:
+        q=LOGIN_FAILURES[key]
+        while q and now-q[0]>window: q.popleft()
+        return len(q)>=limit
+
+def record_login_failure(key, limit, window):
+    now=time.time()
+    with LOGIN_LOCK:
+        q=LOGIN_FAILURES[key]
+        while q and now-q[0]>window: q.popleft()
+        q.append(now)
+
+class BoundedThreadingHTTPServer(ThreadingMixIn, ThreadingHTTPServer):
+    daemon_threads=True
+    allow_reuse_address=True
+    request_queue_size=512
+    def __init__(self, address, handler, max_workers=256):
+        self._slots=threading.BoundedSemaphore(max_workers)
+        super().__init__(address,handler)
+    def process_request(self, request, client_address):
+        self._slots.acquire()
+        try: super().process_request(request,client_address)
+        except Exception:
+            self._slots.release(); raise
+    def process_request_thread(self, request, client_address):
+        try: super().process_request_thread(request,client_address)
+        finally: self._slots.release()
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args): pass
@@ -54,7 +98,12 @@ class Handler(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(n) or b"{}")
     def user(self):
         sid=self.headers.get("Cookie","").replace("cbt_session=","").split(";")[0]
-        return SESSIONS.get(sid)
+        session=SESSIONS.get(sid)
+        if session and session.get("_expires",0)>time.time():
+            session["_expires"]=time.time()+SESSION_TTL
+            return {k:v for k,v in session.items() if not k.startswith("_")}
+        if session: SESSIONS.pop(sid,None)
+        return None
     def require(self, admin=False):
         u=self.user()
         if not u: self.send_json(401,{"error":"Silakan login kembali."}); return None
@@ -109,11 +158,16 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:return self.send_json(400,{"error":str(e)})
         if path=="/api/login":
             username=str(data.get("username","")).strip().lower(); pw=str(data.get("password",""))
+            client_ip=self.client_address[0]
+            if login_blocked("ip:"+client_ip,300,300) or login_blocked("user:"+username,8,300): return self.send_json(429,{"error":"Terlalu banyak percobaan login. Coba lagi beberapa menit."})
             with connect() as c: row=c.execute("SELECT * FROM users WHERE username=? AND active=1",(username,)).fetchone()
-            if not row or not verify_pw(pw,row["password_hash"]): return self.send_json(401,{"error":"Username atau password salah."})
+            if not row or not verify_pw(pw,row["password_hash"]):
+                record_login_failure("ip:"+client_ip,300,300); record_login_failure("user:"+username,8,300)
+                return self.send_json(401,{"error":"Username atau password salah."})
+            with LOGIN_LOCK: LOGIN_FAILURES.pop("user:"+username,None)
             u={"id":row["id"],"username":row["username"],"name":row["name"],"role":row["role"],"class_name":row["class_name"]}
-            sid=secrets.token_urlsafe(32); SESSIONS[sid]=u
-            return self.send_json(200,{"user":u},headers={"Set-Cookie":f"cbt_session={sid}; HttpOnly; SameSite=Strict; Path=/"})
+            sid=secrets.token_urlsafe(32); SESSIONS[sid]={**u,"_expires":time.time()+SESSION_TTL}
+            return self.send_json(200,{"user":u},headers={"Set-Cookie":f"cbt_session={sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age={SESSION_TTL}"})
         if path=="/api/logout":
             u=self.user()
             sid=self.headers.get("Cookie","").replace("cbt_session=","").split(";")[0]; SESSIONS.pop(sid,None)
@@ -191,8 +245,10 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--host",default="0.0.0.0")
     parser.add_argument("--port",type=int,default=8080)
+    parser.add_argument("--workers",type=int,default=256)
     args=parser.parse_args(); init_db()
     print("CBT SMAICH OFFLINE aktif")
     print(f"Komputer server: http://localhost:{args.port}")
     print("Perangkat LAN: gunakan IP komputer server, mis. http://192.168.1.10:8080")
-    ThreadingHTTPServer((args.host,args.port),Handler).serve_forever()
+    print(f"Kapasitas thread maksimum: {args.workers}")
+    BoundedThreadingHTTPServer((args.host,args.port),Handler,max_workers=args.workers).serve_forever()
