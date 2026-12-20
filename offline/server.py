@@ -194,6 +194,8 @@ class Handler(BaseHTTPRequestHandler):
             with connect() as c:
                 c.execute("INSERT INTO exams(title,subject,grade,duration,question_ids,active) VALUES(?,?,?,?,?,?)",(data["title"],data["subject"],data.get("grade",""),int(data.get("duration",60)),json.dumps(ids),int(bool(data.get("active",True)))))
             return self.send_json(201,{"ok":True})
+        if path in ("/api/attempts/save","/api/attempts/submit") and u["role"]!="siswa":
+            return self.send_json(403,{"error":"Akun guru/admin tidak dapat membuat hasil ujian siswa. Gunakan Preview Ujian."})
         if path=="/api/attempts/save":
             eid=int(data["exam_id"])
             with connect() as c:
