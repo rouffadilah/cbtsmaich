@@ -43,9 +43,11 @@ def init_db():
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args): pass
-    def send_json(self, code, obj):
+    def send_json(self, code, obj, headers=None):
         raw=json.dumps(obj,ensure_ascii=False).encode()
-        self.send_response(code); self.send_header("Content-Type","application/json; charset=utf-8"); self.send_header("Content-Length",str(len(raw))); self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(raw)
+        self.send_response(code); self.send_header("Content-Type","application/json; charset=utf-8"); self.send_header("Content-Length",str(len(raw))); self.send_header("Cache-Control","no-store")
+        for key, value in (headers or {}).items(): self.send_header(key, value)
+        self.end_headers(); self.wfile.write(raw)
     def body(self):
         n=int(self.headers.get("Content-Length",0))
         if n>2_000_000: raise ValueError("Payload terlalu besar")
@@ -111,12 +113,11 @@ class Handler(BaseHTTPRequestHandler):
             if not row or not verify_pw(pw,row["password_hash"]): return self.send_json(401,{"error":"Username atau password salah."})
             u={"id":row["id"],"username":row["username"],"name":row["name"],"role":row["role"],"class_name":row["class_name"]}
             sid=secrets.token_urlsafe(32); SESSIONS[sid]=u
-            self.send_json(200,{"user":u}); self.send_header("Set-Cookie",f"cbt_session={sid}; HttpOnly; SameSite=Strict; Path=/")
-            return
+            return self.send_json(200,{"user":u},headers={"Set-Cookie":f"cbt_session={sid}; HttpOnly; SameSite=Strict; Path=/"})
         if path=="/api/logout":
             u=self.user()
             sid=self.headers.get("Cookie","").replace("cbt_session=","").split(";")[0]; SESSIONS.pop(sid,None)
-            self.send_json(200,{"ok":True}); self.send_header("Set-Cookie","cbt_session=; Max-Age=0; Path=/; HttpOnly"); return
+            return self.send_json(200,{"ok":True},headers={"Set-Cookie":"cbt_session=; Max-Age=0; Path=/; HttpOnly"})
         u=self.require()
         if not u:return
         if path=="/api/users":
