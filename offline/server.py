@@ -43,12 +43,14 @@ def init_db():
         CREATE TABLE IF NOT EXISTS questions(id INTEGER PRIMARY KEY, subject TEXT NOT NULL, grade TEXT DEFAULT '', type TEXT NOT NULL DEFAULT 'PG', prompt TEXT NOT NULL, options TEXT NOT NULL DEFAULT '[]', answer TEXT NOT NULL DEFAULT '', points REAL DEFAULT 1);
         CREATE TABLE IF NOT EXISTS exams(id INTEGER PRIMARY KEY, title TEXT NOT NULL, subject TEXT NOT NULL, grade TEXT DEFAULT '', duration INTEGER NOT NULL DEFAULT 60, question_ids TEXT NOT NULL DEFAULT '[]', active INTEGER DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS attempts(id INTEGER PRIMARY KEY, exam_id INTEGER NOT NULL, user_id INTEGER NOT NULL, answers TEXT NOT NULL DEFAULT '{}', score REAL, submitted INTEGER DEFAULT 0, started_at TEXT DEFAULT CURRENT_TIMESTAMP, submitted_at TEXT, UNIQUE(exam_id,user_id), FOREIGN KEY(exam_id) REFERENCES exams(id), FOREIGN KEY(user_id) REFERENCES users(id));
+        CREATE TABLE IF NOT EXISTS security_events(id INTEGER PRIMARY KEY, exam_id INTEGER NOT NULL, user_id INTEGER NOT NULL, event_type TEXT NOT NULL, details TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(exam_id) REFERENCES exams(id), FOREIGN KEY(user_id) REFERENCES users(id));
         """)
         c.executescript("""
         CREATE INDEX IF NOT EXISTS idx_exams_active_grade ON exams(active, grade);
         CREATE INDEX IF NOT EXISTS idx_attempts_exam_submitted ON attempts(exam_id, submitted);
         CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts(user_id);
         CREATE INDEX IF NOT EXISTS idx_questions_subject_grade ON questions(subject, grade);
+        CREATE INDEX IF NOT EXISTS idx_security_events_exam_user ON security_events(exam_id,user_id,created_at);
         """)
         if not c.execute("SELECT 1 FROM users WHERE username='admin'").fetchone():
             c.execute("INSERT INTO users(username,name,role,password_hash) VALUES(?,?,?,?)",("admin","Administrator CBT","admin",hash_pw("admin123")))
@@ -141,6 +143,11 @@ class Handler(BaseHTTPRequestHandler):
                     q=c.execute("SELECT id,subject,grade,type,prompt,options,points FROM questions WHERE id=?",(qid,)).fetchone()
                     if q: qs.append(dict(q,options=json.loads(q["options"])))
                 return self.send_json(200,{"exam":dict(ex),"questions":qs})
+        if path=="/api/security-events":
+            if not self.require(True): return
+            with connect() as c:
+                rows=c.execute("SELECT s.id,e.title,u.username,u.name,u.class_name,s.event_type,s.details,s.created_at FROM security_events s JOIN exams e ON e.id=s.exam_id JOIN users u ON u.id=s.user_id ORDER BY s.id DESC LIMIT 1000").fetchall()
+            return self.send_json(200,[dict(x) for x in rows])
         if path=="/api/results":
             if not self.require(True): return
             with connect() as c:
@@ -193,6 +200,18 @@ class Handler(BaseHTTPRequestHandler):
             if not ids:return self.send_json(400,{"error":"Pilih minimal satu soal."})
             with connect() as c:
                 c.execute("INSERT INTO exams(title,subject,grade,duration,question_ids,active) VALUES(?,?,?,?,?,?)",(data["title"],data["subject"],data.get("grade",""),int(data.get("duration",60)),json.dumps(ids),int(bool(data.get("active",True)))))
+            return self.send_json(201,{"ok":True})
+        if path=="/api/security-events":
+            if u["role"]!="siswa": return self.send_json(403,{"error":"Pencatatan pelanggaran hanya untuk sesi siswa."})
+            try: eid=int(data["exam_id"])
+            except Exception: return self.send_json(400,{"error":"ID ujian tidak valid."})
+            event_type=str(data.get("event_type","")).strip()[:40]
+            if event_type not in ("tab_hidden","window_blur","fullscreen_exit"): return self.send_json(400,{"error":"Jenis kejadian tidak valid."})
+            details=str(data.get("details",""))[:250]
+            with connect() as c:
+                valid=c.execute("SELECT 1 FROM exams WHERE id=? AND active=1",(eid,)).fetchone()
+                if not valid:return self.send_json(404,{"error":"Ujian tidak ditemukan."})
+                c.execute("INSERT INTO security_events(exam_id,user_id,event_type,details) VALUES(?,?,?,?)",(eid,u["id"],event_type,details))
             return self.send_json(201,{"ok":True})
         if path in ("/api/attempts/save","/api/attempts/submit") and u["role"]!="siswa":
             return self.send_json(403,{"error":"Akun guru/admin tidak dapat membuat hasil ujian siswa. Gunakan Preview Ujian."})
