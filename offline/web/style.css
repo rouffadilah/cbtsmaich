@@ -572,3 +572,21 @@ input,select,textarea{border:1px solid var(--border-color);border-radius:9px;bac
 button{border-radius:9px}
 .item{border:1px solid var(--border-color);border-radius:10px;background:#fff;padding:15px;margin:10px 0}
 @media(max-width:700px){.top{padding:12px 15px}.wrap{padding:18px 14px}#app>.row{flex-wrap:nowrap}#app>.row h1{font-size:1.25rem}.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.tabs button{width:100%;padding:9px 8px}#panel>.card{padding:17px}}
+
+/* Login markup ported from CBT SMAICH Online; local auth retained */
+body.login-page-bg{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;background:linear-gradient(135deg,#f8fafc 0%,#e2e8f0 100%)}
+body.login-page-bg .top{display:none}
+body.login-page-bg .wrap{width:100%;max-width:480px;margin:0 auto;padding:0}
+body.login-page-bg #login{display:block!important;max-width:480px!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+body.login-page-bg #login.hidden{display:none!important}
+body.login-page-bg .login-card{background:rgba(255,255,255,.96);padding:40px;border-radius:16px;box-shadow:0 10px 30px rgba(226,232,240,.6);width:100%;border:1px solid rgba(148,163,184,.22);position:relative;overflow:hidden}
+body.login-page-bg .login-card:before{content:'';position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,#10b981,#3b82f6)}
+body.login-page-bg .login-header{text-align:center;margin-bottom:24px}
+body.login-page-bg .login-badge{display:inline-flex;gap:8px;margin:0 auto 14px;padding:6px 10px;border-radius:999px;background:rgba(16,185,129,.12);color:#059669;font-size:.66rem;font-weight:800;letter-spacing:.16em}
+body.login-page-bg .main-logo{height:70px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center}
+body.login-page-bg .realtime-clock{font-size:.74rem;font-weight:800;color:#64748b;margin:4px 0 14px}
+body.login-page-bg .input-text{display:block;border:1px solid #dfe6ef;border-radius:9px;background:#f8fafc;color:#1e293b}
+body.login-page-bg #btn-submit{width:100%;min-height:48px;background:#10b981;color:white;border:0;border-radius:9px;font-weight:800}
+body.login-page-bg .auth-status{padding:10px 12px;border-radius:9px;font-size:.82rem}
+body.login-page-bg .login-footer{text-align:center;font-size:.8rem;color:#64748b;margin-top:20px;line-height:1.7}
+@media(max-width:600px){body.login-page-bg{padding:16px}body.login-page-bg .login-card{padding:28px 22px}}
