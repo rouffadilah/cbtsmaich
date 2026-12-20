@@ -143,6 +143,30 @@ class Handler(BaseHTTPRequestHandler):
                     q=c.execute("SELECT id,subject,grade,type,prompt,options,points FROM questions WHERE id=?",(qid,)).fetchone()
                     if q: qs.append(dict(q,options=json.loads(q["options"])))
                 return self.send_json(200,{"exam":dict(ex),"questions":qs})
+        if path=="/api/monitor":
+            if not self.require(True): return
+            with connect() as c:
+                rows=c.execute("""
+                    SELECT a.id,a.exam_id,a.user_id,a.started_at,a.submitted,a.submitted_at,
+                           e.title AS exam_title,e.grade AS exam_grade,
+                           u.username,u.name,u.class_name,
+                           (SELECT COUNT(*) FROM security_events se WHERE se.exam_id=a.exam_id AND se.user_id=a.user_id) AS security_count,
+                           (SELECT MAX(se.created_at) FROM security_events se WHERE se.exam_id=a.exam_id AND se.user_id=a.user_id) AS last_security_event
+                    FROM attempts a
+                    JOIN exams e ON e.id=a.exam_id
+                    JOIN users u ON u.id=a.user_id
+                    WHERE a.submitted=0 AND e.active=1
+                    ORDER BY a.started_at DESC
+                """).fetchall()
+                summary=c.execute("""
+                    SELECT COUNT(*) AS total,
+                           SUM(CASE WHEN submitted=1 THEN 1 ELSE 0 END) AS submitted
+                    FROM attempts
+                """).fetchone()
+            return self.send_json(200,{"active": [dict(x) for x in rows],
+                                       "active_count": len(rows),
+                                       "total_attempts": summary["total"] or 0,
+                                       "submitted_count": summary["submitted"] or 0})
         if path=="/api/security-events":
             if not self.require(True): return
             with connect() as c:
@@ -201,6 +225,19 @@ class Handler(BaseHTTPRequestHandler):
             with connect() as c:
                 c.execute("INSERT INTO exams(title,subject,grade,duration,question_ids,active) VALUES(?,?,?,?,?,?)",(data["title"],data["subject"],data.get("grade",""),int(data.get("duration",60)),json.dumps(ids),int(bool(data.get("active",True)))))
             return self.send_json(201,{"ok":True})
+        if path=="/api/attempts/start":
+            if u["role"]!="siswa": return self.send_json(403,{"error":"Hanya akun siswa yang dapat memulai ujian."})
+            try: eid=int(data["exam_id"])
+            except Exception: return self.send_json(400,{"error":"ID ujian tidak valid."})
+            with connect() as c:
+                ex=c.execute("SELECT id,grade FROM exams WHERE id=? AND active=1",(eid,)).fetchone()
+                if not ex:return self.send_json(404,{"error":"Ujian tidak tersedia."})
+                if ex["grade"] and ex["grade"]!=u["class_name"]:
+                    return self.send_json(403,{"error":"Ujian ini bukan untuk kelas Anda."})
+                c.execute("INSERT OR IGNORE INTO attempts(exam_id,user_id,answers) VALUES(?,?, '{}')",(eid,u["id"]))
+                row=c.execute("SELECT id,submitted FROM attempts WHERE exam_id=? AND user_id=?",(eid,u["id"])).fetchone()
+            if row["submitted"]:return self.send_json(409,{"error":"Ujian ini sudah dikumpulkan."})
+            return self.send_json(200,{"ok":True,"attempt_id":row["id"]})
         if path=="/api/security-events":
             if u["role"]!="siswa": return self.send_json(403,{"error":"Pencatatan pelanggaran hanya untuk sesi siswa."})
             try: eid=int(data["exam_id"])
@@ -215,6 +252,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(201,{"ok":True})
         if path in ("/api/attempts/save","/api/attempts/submit") and u["role"]!="siswa":
             return self.send_json(403,{"error":"Akun guru/admin tidak dapat membuat hasil ujian siswa. Gunakan Preview Ujian."})
+        if path in ("/api/attempts/save","/api/attempts/submit") and u["role"]!="siswa":
+            return self.send_json(403,{"error":"Hanya akun siswa yang dapat menyimpan atau mengumpulkan ujian."})
         if path=="/api/attempts/save":
             eid=int(data["exam_id"])
             with connect() as c:
