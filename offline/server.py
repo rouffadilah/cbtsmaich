@@ -246,8 +246,13 @@ class Handler(BaseHTTPRequestHandler):
             if event_type not in ("tab_hidden","window_blur","fullscreen_exit"): return self.send_json(400,{"error":"Jenis kejadian tidak valid."})
             details=str(data.get("details",""))[:250]
             with connect() as c:
-                valid=c.execute("SELECT 1 FROM exams WHERE id=? AND active=1",(eid,)).fetchone()
+                valid=c.execute("SELECT grade FROM exams WHERE id=? AND active=1",(eid,)).fetchone()
                 if not valid:return self.send_json(404,{"error":"Ujian tidak ditemukan."})
+                if valid["grade"] and valid["grade"]!=u["class_name"]:
+                    return self.send_json(403,{"error":"Ujian bukan untuk kelas Anda."})
+                attempt=c.execute("SELECT submitted FROM attempts WHERE exam_id=? AND user_id=?",(eid,u["id"])).fetchone()
+                if not attempt:return self.send_json(403,{"error":"Sesi ujian belum dimulai."})
+                if attempt["submitted"]:return self.send_json(409,{"error":"Ujian sudah dikumpulkan."})
                 c.execute("INSERT INTO security_events(exam_id,user_id,event_type,details) VALUES(?,?,?,?)",(eid,u["id"],event_type,details))
             return self.send_json(201,{"ok":True})
         if path in ("/api/attempts/save","/api/attempts/submit") and u["role"]!="siswa":
