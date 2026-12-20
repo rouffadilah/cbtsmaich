@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """CBT SMAICH Offline LAN Server. Python 3.10+, standard library only."""
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from socketserver import ThreadingMixIn
 from urllib.parse import urlparse
 from pathlib import Path
 import sqlite3, json, os, secrets, hashlib, hmac, time, mimetypes, argparse, threading, collections
@@ -71,7 +70,7 @@ def record_login_failure(key, limit, window):
         while q and now-q[0]>window: q.popleft()
         q.append(now)
 
-class BoundedThreadingHTTPServer(ThreadingMixIn, ThreadingHTTPServer):
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
     daemon_threads=True
     allow_reuse_address=True
     request_queue_size=512
