@@ -67,3 +67,12 @@ node_modules/
 
 # dataconnect generated files
 .dataconnect
+
+# CBT Offline local data and backups
+/offline/data/
+/offline/uploads/
+/offline/backup*/
+/offline/__pycache__/
+/offline/*.pyc
+/offline/*.db
+/offline/*.log

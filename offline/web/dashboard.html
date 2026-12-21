@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="id" translate="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="google" content="notranslate">
+    <title>CBT-SMAICH Dashboard (Offline LAN)</title>
+    <link rel="icon" type="image/png" href="logo-smaich.png">
+    <link rel="stylesheet" href="icons.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <header class="app-header">
+            <div style="display:flex;align-items:center;gap:8px;">
+                
+            </div>
+            <div style="cursor:pointer;text-align:center;" onclick="window.location.hash='section-beranda'">
+                <img src="logo-smaich.png" alt="Logo SMAICH" class="brand-logo" style="margin:0 auto;">
+                <div id="realtime-clock" style="font-size:0.7rem;font-weight:800;color:var(--text-muted);margin-top:2px;text-transform:uppercase;">...</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+                <button id="btn-open-akun-saya" class="btn-icon" title="Akun Saya" style="font-size:1.2rem;"><i class="fas fa-user-circle"></i></button>
+                <button id="btn-global-dark-mode" class="btn-icon" title="Mode Gelap/Terang" style="font-size:1.3rem;color:var(--text-muted);"><i class="fas fa-moon"></i></button>
+            </div>
+        </header>
+
+        <div class="main-wrapper">
+            <main class="main-content">
+                
+
+                <!-- BERANDA -->
+                <div id="section-beranda" class="content-section active">
+                    <div class="welcome-banner">
+                        <div>
+                            <h2 style="color:white;font-size:1.4rem;margin:0 0 5px 0;font-weight:700;" id="greeting-text">Assalamu'alaikum 🙏</h2>
+                            <p style="color:#d1fae5;font-weight:500;font-size:0.95rem;margin:0;">Selamat Datang di Portal CBT-SMAICH (Mode Server Lokal Offline)</p>
+                        </div>
+                        <button id="btn-mode-siswa" class="btn-3d" style="background-color:var(--warning);color:white;">
+                            <i class="fas fa-laptop-code"></i> Preview Ujian (Mode Siswa)
+                        </button>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-card" id="menu-pengguna" onclick="window.location.hash='section-pengguna'">
+                            <div><p>Akses Pengguna</p><h3 id="stat-siswa">0</h3></div>
+                            <div style="color:var(--info);"><i class="fas fa-users"></i></div>
+                        </div>
+                        <div class="stat-card" onclick="window.location.hash='section-soal'">
+                            <div><p>Bank Soal</p><h3 id="stat-soal">0</h3></div>
+                            <div style="color:var(--warning);"><i class="fas fa-file-alt"></i></div>
+                        </div>
+                        <div class="stat-card" onclick="window.location.hash='section-hasil'">
+                            <div><p>Capaian Siswa</p><h3 id="stat-ujian">0</h3></div>
+                            <div style="color:var(--success);"><i class="fas fa-chart-bar"></i></div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h3 style="margin-top:0;font-size:1.12rem;color:var(--secondary);margin-bottom:16px;"><i class="fas fa-chart-line"></i> Grafik Partisipasi Siswa per Mata Pelajaran</h3>
+                        <div style="position:relative;height:320px;width:100%;">
+                            <canvas id="chartPartisipasiMapel" style="width:100%;height:100%;display:block;"></canvas>
+                        </div>
+                    </div>
+                
+<!-- MONITORING & LOG DI BERANDA -->
+<div id="section-monitoring" class="monitoring-inline">
+                    <div class="stats-grid">
+                        <div class="stat-card" style="cursor:default;"><div><p>Sedang Mengerjakan</p><h3 id="mon-active">0</h3></div><div style="color:var(--info);"><i class="fas fa-signal"></i></div></div>
+                        <div class="stat-card" style="cursor:default;"><div><p>Total Sesi Tercatat</p><h3 id="mon-total">0</h3></div><div style="color:var(--warning);"><i class="fas fa-users"></i></div></div>
+                        <div class="stat-card" style="cursor:default;"><div><p>Sudah Dikumpulkan</p><h3 id="mon-submitted">0</h3></div><div style="color:var(--success);"><i class="fas fa-check-circle"></i></div></div>
+                    </div>
+                    <div class="card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+                            <h3 style="margin:0;color:var(--secondary);"><i class="fas fa-signal"></i> Peserta Aktif (Live)</h3>
+                            <span style="font-size:0.8rem;color:var(--text-muted);">Pembaruan otomatis setiap 5 detik</span>
+                        </div>
+                        <div id="monitor-active-list"></div>
+                    </div>
+                    <div class="card">
+                        <h3 style="margin:0 0 12px;color:var(--secondary);"><i class="fas fa-shield-alt"></i> Log Kejadian Keamanan</h3>
+                        <div class="table-container">
+                            <table id="table-security-events">
+                                <thead><tr><th>Waktu</th><th>Siswa</th><th>Kelas</th><th>Mapel</th><th>Tipe</th><th>Detail</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+</div>
+
+                <!-- BANK SOAL -->
+                <div id="section-soal" class="content-section">
+                    <div class="card" style="padding:0;overflow:hidden;">
+                        <div style="padding:15px 24px;display:flex;justify-content:space-between;align-items:center;background:#f8fafc;border-bottom:1px solid var(--border-color);">
+                            <h3 style="margin:0;font-size:1.12rem;color:var(--secondary);"><i class="fas fa-file-alt"></i> Bank Soal</h3>
+                            <span style="font-size:0.78rem;color:var(--text-muted);font-weight:600;">Notifikasi pelanggaran &amp; token pemulihan aktif di halaman ini</span>
+                        </div>
+                        <div style="padding:22px;">
+                            <div id="view-summary-bank-soal">
+                                <div style="display:flex;justify-content:flex-end;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
+                                    <button id="btn-download-semua-soal" class="btn-3d" style="background-color:#0f766e;display:none;" title="Download seluruh bank soal ke Excel"><i class="fas fa-file-excel"></i> Download Semua</button>
+                                    <button id="btn-open-data-master" class="btn-3d" style="background-color:var(--info);"><i class="fas fa-database"></i> Data Master</button>
+                                    <button id="btn-tambah-langsung" class="btn-3d" style="background-color:var(--success);"><i class="fas fa-file-import"></i> Input Soal</button>
+                                </div>
+                                <div class="table-container">
+                                    <table id="table-bank-soal-summary">
+                                        <thead>
+                                            <tr>
+                                                <th style="width:18%;">Mata Pelajaran</th>
+                                                <th style="width:16%;">Kelas</th>
+                                                <th style="width:18%;">Jadwal Ujian</th>
+                                                <th style="width:10%;text-align:center;">Durasi</th>
+                                                <th style="width:16%;text-align:center;">Token &amp; Acak</th>
+                                                <th style="width:8%;text-align:center;">Jml Soal</th>
+                                                <th style="width:14%;text-align:center;">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody><tr><td colspan="7" style="text-align:center;">Memuat data...</td></tr></tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div id="view-soal-list" style="display:none;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-color);padding-bottom:14px;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
+                                    <div style="display:flex;align-items:center;gap:12px;">
+                                        <button id="btn-back-mapel-list" class="btn-3d btn-secondary" style="padding:8px 14px;" title="Kembali"><i class="fas fa-arrow-left"></i></button>
+                                        <h4 style="margin:0;color:var(--secondary);font-size:1.08rem;" id="label-mapel-edit">Kelola Soal</h4>
+                                    </div>
+                                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                        <button id="btn-open-bobot-massal" class="btn-3d" style="background:var(--warning);padding:8px 14px;font-size:0.85rem;"><i class="fas fa-balance-scale"></i> Atur Bobot</button>
+                                        <button id="btn-edit-kelas-sasaran" class="btn-3d" style="background:var(--info);padding:8px 14px;font-size:0.85rem;"><i class="fas fa-users"></i> Edit Kelas</button>
+                                        <button id="btn-tambah-dalam-paket" class="btn-3d" style="background:var(--success);padding:8px 14px;font-size:0.85rem;"><i class="fas fa-plus"></i> Tambah Soal</button>
+                                    </div>
+                                </div>
+                                <div id="list-soal" style="display:flex;flex-direction:column;gap:10px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AKSES PENGGUNA -->
+                <div id="section-pengguna" class="content-section">
+                    <div class="card" style="padding:0;overflow:hidden;">
+                        <div style="padding:15px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--border-color);">
+                            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                                <h3 style="margin:0;font-size:1.12rem;color:var(--secondary);"><i class="fas fa-list"></i> Akses Pengguna</h3>
+                                <button id="btn-open-manajemen" class="btn-3d" style="padding:6px 14px;font-size:0.84rem;background-color:var(--success);" onclick="window.location.href='/registrasi';"><i class="fas fa-user-plus"></i> Tambah Akun</button>
+                                <button id="btn-download-semua-akun" class="btn-3d" style="padding:6px 14px;font-size:0.84rem;background-color:#2563eb;"><i class="fas fa-file-excel"></i> Download Semua Akun</button>
+                            </div>
+                            <div id="wrap-reg-all" style="display:flex;align-items:center;gap:10px;">
+                                <span style="font-size:0.85rem;color:var(--text-muted);font-weight:bold;">Open Registrasi:</span>
+                                <label class="switch"><input type="checkbox" id="status-reg-all"><span class="slider"></span></label>
+                            </div>
+                        </div>
+                        <div style="padding:22px;">
+                            <div class="toggle-accordion" data-target="container-guru" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;padding:10px 14px;background:#f8fafc;border-radius:8px;">
+                                <h4 style="margin:0;color:var(--info);font-size:1.02rem;"><i class="fas fa-chalkboard-teacher"></i> Akun Guru / Admin</h4>
+                                <i class="fas fa-chevron-up"></i>
+                            </div>
+                            <div id="container-guru" class="table-container" style="margin-bottom:26px;">
+                                <table id="table-guru">
+                                    <thead>
+                                        <tr>
+                                            <th><input type="text" id="search-guru-id" class="input-text" placeholder="Cari ID..." style="font-size:0.8rem;padding:7px;"></th>
+                                            <th><input type="text" id="search-guru-nama" class="input-text" placeholder="Cari Nama..." style="font-size:0.8rem;padding:7px;"></th>
+                                            <th><input type="text" id="search-guru-role" class="input-text" placeholder="Cari Role..." style="font-size:0.8rem;padding:7px;"></th>
+                                            <th><input type="text" id="search-guru-detail" class="input-text" placeholder="Cari Mapel/Kelas..." style="font-size:0.8rem;padding:7px;"></th>
+                                            <th style="text-align:center;">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+
+                            <div class="toggle-accordion" data-target="container-gmail" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;padding:10px 14px;background:#f8fafc;border-radius:8px;">
+                                <h4 style="margin:0;color:var(--danger);font-size:1.02rem;"><i class="fab fa-google"></i> Akun Email / Google</h4>
+                                <i class="fas fa-chevron-up"></i>
+                            </div>
+                            <div id="container-gmail" class="table-container" style="margin-bottom:26px;">
+                                <table id="table-gmail">
+                                    <thead>
+                                        <tr>
+                                            <th><input type="text" id="search-gmail-email" class="input-text" placeholder="Cari Email..." style="font-size:0.8rem;padding:7px;"></th>
+                                            <th><input type="text" id="search-gmail-nama" class="input-text" placeholder="Cari Nama..." style="font-size:0.8rem;padding:7px;"></th>
+                                            <th><input type="text" id="search-gmail-role" class="input-text" placeholder="Cari Role..." style="font-size:0.8rem;padding:7px;"></th>
+                                            <th>Detail</th>
+                                            <th style="text-align:center;">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+
+                            <div class="toggle-accordion" data-target="container-siswa" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;padding:10px 14px;background:#f8fafc;border-radius:8px;">
+                                <h4 style="margin:0;color:var(--success);font-size:1.02rem;"><i class="fas fa-user-graduate"></i> Akun Siswa</h4>
+                                <i class="fas fa-chevron-up"></i>
+                            </div>
+                            <div id="container-siswa" class="table-container">
+                                <table id="table-siswa">
+                                    <thead>
+                                        <tr>
+                                            <th><input type="text" id="search-siswa-nis" class="input-text" placeholder="Cari NIS..." style="font-size:0.8rem;padding:7px;"></th>
+                                            <th><input type="text" id="search-siswa-nama" class="input-text" placeholder="Cari Nama..." style="font-size:0.8rem;padding:7px;"></th>
+                                            <th><input type="text" id="search-siswa-role" class="input-text" placeholder="Cari Role..." style="font-size:0.8rem;padding:7px;"></th>
+                                            <th><input type="text" id="search-siswa-kelas" class="input-text" placeholder="Cari Kelas..." style="font-size:0.8rem;padding:7px;"></th>
+                                            <th style="text-align:center;">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                                <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-color);padding-left:16px;padding-bottom:10px;">
+                                    <button id="btn-download-pengguna" class="btn-3d" style="background-color:#059669;"><i class="fas fa-file-download"></i> Download Daftar Pengguna (.xlsx)</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CAPAIAN SISWA -->
+                <div id="section-hasil" class="content-section">
+                    <div id="hasil-summary-view">
+                        <div class="card" style="padding:0;overflow:hidden;">
+                            <div style="padding:15px 24px;background:#f8fafc;border-bottom:1px solid var(--border-color);">
+                                <h3 style="margin:0;font-size:1.12rem;color:var(--secondary);"><i class="fas fa-chart-bar"></i> Capaian Siswa</h3>
+                            </div>
+                            <div style="padding:22px;">
+                                <div class="stats-grid" id="grid-mapel-hasil"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="hasil-detail-view" style="display:none;">
+                        <div class="card">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+                                <div style="display:flex;align-items:center;gap:10px;">
+                                    <button onclick="window.location.hash='section-hasil'" class="btn-3d btn-secondary" style="padding:8px 14px;"><i class="fas fa-arrow-left"></i></button>
+                                    <h2 id="label-mapel-detail" style="margin:0;font-size:1.12rem;color:var(--secondary);">MAPEL</h2>
+                                </div>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                    <button id="btn-hapus-semua-hasil" class="btn-3d" style="background-color:var(--danger);padding:7px 14px;font-size:0.84rem;"><i class="fas fa-trash-alt"></i> KOSONGKAN HASIL</button>
+                                    <button id="btn-download-excel-hasil" class="btn-3d" style="background-color:#2563eb;padding:7px 14px;font-size:0.84rem;"><i class="fas fa-file-excel"></i> DOWNLOAD EXCEL</button>
+                                </div>
+                            </div>
+                            <div class="table-container">
+                                <table id="table-hasil">
+                                    <thead>
+                                        <tr>
+                                            <th>No</th>
+                                            <th>Nama Siswa</th>
+                                            <th>NIS / Username</th>
+                                            <th style="text-align:center;">Nilai Akhir</th>
+                                            <th style="text-align:center;">Pelanggaran</th>
+                                            <th style="text-align:center;">Status</th>
+                                            <th style="text-align:center;">Waktu</th>
+                                            <th style="text-align:center;">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MONITORING & LOG KEAMANAN -->
+                
+            </main>
+        </div>
+    </div>
+
+    <button id="btn-logout" class="btn-3d" style="position:fixed;bottom:20px;right:20px;background:var(--danger);width:50px;height:50px;border-radius:50%;padding:0;z-index:900;" title="Keluar">
+        <i class="fas fa-sign-out-alt"></i>
+    </button>
+
+    <!-- Floating Proctor Security Violations Panel (Bank Soal section) -->
+    <div id="cbt-security-alerts" style="position:fixed;right:18px;top:82px;width:min(410px,calc(100vw - 36px));max-height:calc(100vh - 110px);overflow:auto;z-index:9500;display:none;flex-direction:column;gap:10px;"></div>
+
+    <!-- MODAL AKUN SAYA -->
+    <div id="modal-akun-saya" class="modal">
+        <div class="modal-content" style="max-width:500px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+                <h3 style="margin:0;color:var(--secondary);"><i class="fas fa-user-circle"></i> Akun Saya</h3>
+                <button type="button" id="btn-close-akun-saya" class="btn-icon"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="account-status" class="auth-status info">Perbarui data akun Anda.</div>
+            <form id="form-akun-saya">
+                <div class="input-group"><label>Nama Lengkap</label><input type="text" id="account-name" class="input-text" required></div>
+                <div class="input-group"><label>Username / NIS / ID Guru</label><input type="text" id="account-username" class="input-text" required></div>
+                <div class="input-group"><label>Role</label><input type="text" id="account-role" class="input-text" readonly style="font-weight:700;"></div>
+                <div id="account-password-section" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-color);">
+                    <h4 style="margin:0 0 8px;color:var(--secondary);"><i class="fas fa-key"></i> Keamanan Password</h4>
+                    <div class="input-group"><label>Password Lama</label><input type="password" id="account-current-password" class="input-text" placeholder="Wajib jika ganti username/password"></div>
+                    <div class="input-group"><label>Password Baru (opsional)</label><input type="password" id="account-new-password" class="input-text" placeholder="Minimal 6 karakter"></div>
+                    <div class="input-group"><label>Konfirmasi Password Baru</label><input type="password" id="account-confirm-password" class="input-text" placeholder="Ulangi password baru"></div>
+                </div>
+                <button type="submit" id="btn-save-akun-saya" class="btn-3d" style="width:100%;background-color:var(--success);"><i class="fas fa-save"></i> Simpan Perubahan</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL ALERT & CONFIRM -->
+    <div id="modal-custom-alert" class="modal">
+        <div class="modal-content" style="max-width:400px;text-align:center;">
+            <i id="alert-icon" class="fas fa-info-circle fa-4x" style="color:var(--info);margin-bottom:14px;"></i>
+            <h3 id="alert-title" style="margin-bottom:8px;">Informasi</h3>
+            <p id="alert-message" style="margin-bottom:22px;color:var(--text-muted);white-space:pre-line;">Pesan</p>
+            <button id="btn-alert-ok" class="btn-3d" style="width:100%;">OK, Mengerti</button>
+        </div>
+    </div>
+    <div id="modal-custom-confirm" class="modal">
+        <div class="modal-content" style="max-width:400px;text-align:center;">
+            <i id="confirm-icon" class="fas fa-question-circle fa-4x" style="color:var(--warning);margin-bottom:14px;"></i>
+            <h3 id="confirm-title" style="margin-bottom:8px;">Konfirmasi</h3>
+            <p id="confirm-message" style="margin-bottom:22px;color:var(--text-muted);white-space:pre-line;">Apakah Anda yakin?</p>
+            <div style="display:flex;gap:10px;">
+                <button id="btn-confirm-cancel" class="btn-3d btn-secondary" style="flex:1;">Batal</button>
+                <button id="btn-confirm-ok" class="btn-3d" style="flex:1;">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DATA MASTER -->
+    <div id="modal-data-master" class="modal">
+        <div class="modal-content" style="max-width:600px;">
+            <button class="close-btn" id="close-modal-data-master">&times;</button>
+            <h3 style="margin-top:0;margin-bottom:14px;"><i class="fas fa-database"></i> Data Master</h3>
+            <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+                <select id="input-master-type" class="input-text" style="flex:1;min-width:130px;"><option value="mapel">Mata Pelajaran</option><option value="kelas">Kelas</option></select>
+                <input type="text" id="input-master-name" class="input-text" placeholder="Ketik nama data..." style="flex:2;min-width:160px;">
+                <button id="btn-add-master" class="btn-3d">Tambah</button>
+            </div>
+            <button id="btn-edit-master-mode" class="btn-3d btn-secondary" style="width:100%;margin-bottom:16px;"><i class="fas fa-trash-alt"></i> Mode Hapus Data</button>
+            <div style="display:flex;gap:18px;flex-wrap:wrap;">
+                <div style="flex:1;min-width:200px;"><h4 style="margin-bottom:8px;">Mapel (<span id="count-mapel">0</span>)</h4><div id="list-master-mapel" style="display:flex;flex-direction:column;gap:8px;"></div></div>
+                <div style="flex:1;min-width:200px;"><h4 style="margin-bottom:8px;">Kelas (<span id="count-kelas">0</span>)</h4><div id="list-master-kelas" style="display:flex;flex-direction:column;gap:8px;"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT AKUN -->
+    <div id="modal-edit-akun" class="modal">
+        <div class="modal-content" style="max-width:520px;">
+            <button class="close-btn" id="close-modal-edit-akun">&times;</button>
+            <h3 style="margin-top:0;margin-bottom:18px;"><i class="fas fa-user-cog"></i> Edit Akun Pengguna</h3>
+            <input type="hidden" id="edit-uid">
+            <div class="input-group"><label>Nama Lengkap</label><input type="text" id="edit-nama" class="input-text" required></div>
+            <div class="input-group"><label>Username / NIS / ID Guru</label><input type="text" id="edit-username" class="input-text" required></div>
+            <div class="input-group"><label>Hak Akses / Role (Multi-role)</label><div id="edit-role-container" class="checkbox-container"></div></div>
+            <div style="display:flex;gap:8px;margin-top:-10px;margin-bottom:14px;">
+                <input type="text" id="input-custom-role" class="input-text" placeholder="Custom role baru..." style="padding:8px 12px;font-size:0.85rem;">
+                <button type="button" id="btn-add-custom-role" class="btn-3d btn-secondary" style="white-space:nowrap;font-size:0.84rem;">+ Role</button>
+            </div>
+            <div class="input-group" id="group-edit-kelas-siswa" style="display:none;"><label>Kelas Target (Siswa)</label><div id="edit-kelas-siswa-container" class="checkbox-container"></div></div>
+            <div id="group-edit-guru" style="display:none;flex-direction:column;gap:14px;margin-bottom:16px;">
+                <div class="input-group" style="margin:0;"><label>Mata Pelajaran yang Diampu</label><div id="edit-mapel-container" class="checkbox-container"></div></div>
+                <div class="input-group" style="margin:0;"><label>Kelas yang Diajar</label><div id="edit-kelas-guru-container" class="checkbox-container"></div></div>
+            </div>
+            <div style="margin:12px 0 16px;padding:12px 14px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:10px;">
+                <div style="font-weight:800;color:#1e40af;margin-bottom:8px;font-size:0.88rem;"><i class="fas fa-key"></i> Ubah Password (Opsional)</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <input type="password" id="edit-login-password" class="input-text" placeholder="Password baru min. 6">
+                    <input type="password" id="edit-login-password-confirm" class="input-text" placeholder="Konfirmasi password">
+                </div>
+            </div>
+            <button id="btn-save-edit-akun" class="btn-3d" style="width:100%;background-color:var(--success);"><i class="fas fa-save"></i> Perbarui Akun</button>
+        </div>
+    </div>
+
+    <!-- MODAL DETAIL JAWABAN & KOREKSI PER SOAL -->
+    <div id="modal-detail-jawaban" class="modal">
+        <div class="modal-content" style="max-width:860px;">
+            <button class="close-btn" onclick="document.getElementById('modal-detail-jawaban').style.display='none'">&times;</button>
+            <h3 style="margin-top:0;">Detail Jawaban Siswa &amp; Koreksi Per Soal</h3>
+            <p id="detail-nama-siswa" style="font-weight:bold;color:var(--info);margin-bottom:12px;"></p>
+            <input type="hidden" id="edit-id-hasil">
+            <div style="background:#f8fafc;padding:14px;border-radius:10px;border:1px solid var(--border-color);display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px;">
+                <label style="font-weight:700;">Nilai Akhir Manual:</label>
+                <input type="number" id="edit-nilai-siswa" class="input-text" style="width:120px;" step="0.01" placeholder="Skor...">
+                <button id="btn-simpan-nilai-baru" class="btn-3d" style="background:var(--info);"><i class="fas fa-save"></i> Simpan Nilai Akhir</button>
+            </div>
+            <div id="container-jawaban-siswa" style="display:flex;flex-direction:column;gap:12px;"></div>
+        </div>
+    </div>
+
+    <!-- MODAL TAMBAH / EDIT SOAL -->
+    <div id="modal-tambah-soal" class="modal">
+        <div class="modal-content" style="max-width:740px;padding:0;overflow:hidden;display:flex;flex-direction:column;max-height:92vh;">
+            <div style="padding:16px 22px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;">
+                <h3 id="title-modal-soal" style="margin:0;color:var(--secondary);"><i class="fas fa-pen-to-square"></i> Input Soal</h3>
+                <button type="button" onclick="document.getElementById('modal-tambah-soal').style.display='none'" class="btn-icon"><i class="fas fa-times"></i></button>
+            </div>
+            <form id="form-tambah-soal" style="padding:20px 22px;overflow-y:auto;flex:1;">
+                <input type="hidden" id="edit-soal-id">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+                    <div class="input-group" style="margin:0;"><select id="soal-mapel" class="input-text" required></select></div>
+                    <div class="input-group" id="group-soal-kelas" style="margin:0;">
+                        <div class="dropdown-check" id="dd-soal-kelas">
+                            <button type="button" class="dropdown-check-btn" onclick="document.getElementById('dd-soal-kelas').classList.toggle('open')">
+                                <span id="soal-kelas-label">-- Pilih Kelas --</span> <i class="fas fa-chevron-down"></i>
+                            </button>
+                            <div class="dropdown-check-content" id="soal-kelas-container"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="section-import-massal" style="border:1px solid var(--border-color);border-radius:12px;padding:14px 16px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#f8fafc;">
+                    <div>
+                        <h4 style="margin:0;color:var(--secondary);font-size:0.95rem;"><i class="fas fa-bolt" style="color:var(--warning);"></i> Import Massal Soal (Offline)</h4>
+                        <p style="margin:2px 0 0;font-size:0.78rem;color:var(--text-muted);">Unduh template Excel/Word, isi soal, lalu upload.</p>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                        <button type="button" id="btn-dl-tpl-excel" class="btn-icon" style="background:#ecfdf5;color:#059669;padding:7px 11px;font-size:0.82rem;border:1px solid #a7f3d0;"><i class="fas fa-file-excel"></i> Excel</button>
+                        <button type="button" id="btn-dl-tpl-word" class="btn-icon" style="background:#eff6ff;color:#2563eb;padding:7px 11px;font-size:0.82rem;border:1px solid #bfdbfe;"><i class="fas fa-file-word"></i> Word</button>
+                        <button type="button" id="btn-import-gdrive" class="btn-icon" style="background:#fffbeb;color:#d97706;padding:7px 11px;font-size:0.82rem;border:1px solid #fde68a;"><i class="fas fa-cloud"></i> Drive</button>
+                        <label for="upload-excel-soal" class="btn-upload-elegant"><i class="fas fa-cloud-upload-alt"></i> Upload (.xlsx/.docx)</label>
+                        <input type="file" id="upload-excel-soal" accept=".xlsx,.docx" style="display:none;">
+                    </div>
+                </div>
+
+                <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+                    <div class="input-group" style="margin:0;width:82px;"><label>No</label><input type="number" id="soal-nomor" class="input-text" min="1" value="1" required style="text-align:center;font-weight:700;"></div>
+                    <div class="input-group" style="margin:0;width:90px;"><label>Bobot</label><input type="number" id="soal-bobot" class="input-text" min="0.1" step="0.1" value="1" style="text-align:center;font-weight:700;"></div>
+                    <div class="input-group" style="margin:0;flex:1;min-width:180px;">
+                        <label>Tipe Soal</label>
+                        <select id="soal-tipe" class="input-text">
+                            <option value="PG">Pilihan Ganda</option>
+                            <option value="PGK">Pilihan Ganda Kompleks</option>
+                            <option value="Menjodohkan">Menjodohkan</option>
+                            <option value="Essay">Essay / Uraian</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="input-group"><label><i class="fas fa-align-left"></i> Pertanyaan</label><textarea id="soal-teks" class="input-text" rows="4" placeholder="Tulis pertanyaan dengan jelas..." required></textarea></div>
+
+                <div class="input-group" style="background:#f8fafc;border:1px solid var(--border-color);border-radius:10px;padding:12px;">
+                    <label style="margin-bottom:6px;"><i class="fas fa-paperclip"></i> Media Utama (opsional — tersimpan di server lokal)</label>
+                    <div style="display:flex;gap:14px;margin-bottom:8px;font-size:0.85rem;">
+                        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="tipe_media_utama" value="file" checked> Upload File</label>
+                        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="tipe_media_utama" value="url"> Link Media</label>
+                    </div>
+                    <input type="file" id="soal-media" class="input-text" accept="image/*,video/*,audio/*" style="padding:7px;font-size:0.84rem;">
+                    <input type="text" id="soal-media-url" class="input-text" placeholder="http://... atau /uploads/..." style="display:none;font-size:0.84rem;">
+                </div>
+
+                <div id="pg-options"></div>
+                <div id="menjodohkan-options" style="display:none;">
+                    <label style="font-weight:700;display:block;margin-bottom:8px;"><i class="fas fa-link"></i> Pasangan Menjodohkan</label>
+                    <div id="pasangan-container" style="display:flex;flex-direction:column;gap:8px;"></div>
+                    <button type="button" id="btn-tambah-pasangan" class="btn-3d btn-secondary" style="margin-top:8px;padding:7px 12px;font-size:0.82rem;"><i class="fas fa-plus"></i> Tambah Pasangan</button>
+                </div>
+                <div id="essay-options" style="display:none;">
+                    <div class="input-group"><label>Kunci / Rubrik Penilaian</label><textarea id="soal-kunci-essay" class="input-text" rows="3" placeholder="Opsional..."></textarea></div>
+                </div>
+
+                <button type="submit" id="btn-submit-soal" class="btn-3d" style="width:100%;margin-top:20px;padding:12px;background:var(--success);"><i class="fas fa-save"></i> Simpan Soal</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT KELAS SASARAN -->
+    <div id="modal-edit-bank-soal" class="modal">
+        <div class="modal-content" style="max-width:460px;">
+            <button class="close-btn" onclick="document.getElementById('modal-edit-bank-soal').style.display='none'">&times;</button>
+            <h3 style="margin-top:0;margin-bottom:14px;"><i class="fas fa-users"></i> Edit Kelas Sasaran</h3>
+            <div class="input-group"><label>Pilih Kelas Sasaran Paket Ini</label><div id="edit-bs-new-kelas-container" class="checkbox-container"></div></div>
+            <button id="btn-simpan-pindah-bs" class="btn-3d" style="width:100%;background:var(--success);"><i class="fas fa-save"></i> Simpan Kelas</button>
+        </div>
+    </div>
+
+    <!-- MODAL SIMULASI / PREVIEW SISWA -->
+    <div id="modal-simulasi-siswa" class="modal">
+        <div class="modal-content" style="max-width:420px;text-align:center;">
+            <button class="close-btn" onclick="document.getElementById('modal-simulasi-siswa').style.display='none'">&times;</button>
+            <h3 style="margin-top:0;margin-bottom:8px;"><i class="fas fa-user-graduate"></i> Simulasi Ujian (Preview)</h3>
+            <p style="color:var(--text-muted);font-size:0.86rem;margin-bottom:18px;">Coba tampilan ujian persis seperti siswa tanpa menyimpan nilai atau memicu kunci pengawas.</p>
+            <div class="input-group"><label>Pilih Mata Pelajaran</label><select id="simulasi-mapel" class="input-text"></select></div>
+            <div class="input-group"><label>Pilih Kelas Target</label><select id="simulasi-kelas" class="input-text"></select></div>
+            <button id="btn-mulai-simulasi" class="btn-3d" style="width:100%;background:var(--info);"><i class="fas fa-play"></i> Mulai Simulasi</button>
+        </div>
+    </div>
+
+    <!-- MODAL PREVIEW SOAL -->
+    <div id="modal-preview-soal" class="modal">
+        <div class="modal-content" style="max-width:860px;padding:0;overflow:hidden;display:flex;flex-direction:column;">
+            <div style="padding:14px 20px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;">
+                <h3 id="preview-title" style="margin:0;">Pratinjau Soal</h3>
+                <div style="display:flex;gap:8px;">
+                    <button type="button" onclick="document.body.classList.toggle('dark-mode')" class="btn-icon" title="Mode Gelap/Terang"><i class="fas fa-moon"></i></button>
+                    <button type="button" onclick="document.getElementById('modal-preview-soal').style.display='none'" class="btn-icon"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+            <div id="preview-content" style="padding:24px;overflow-y:auto;flex:1;"></div>
+        </div>
+    </div>
+
+    <!-- MODAL ATUR BOBOT MASSAL -->
+    <div id="modal-atur-bobot-massal" class="modal">
+        <div class="modal-content" style="max-width:440px;">
+            <button class="close-btn" onclick="document.getElementById('modal-atur-bobot-massal').style.display='none'">&times;</button>
+            <h3 style="margin-top:0;margin-bottom:6px;"><i class="fas fa-balance-scale"></i> Atur Bobot Massal</h3>
+            <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:16px;">Tentukan bobot poin otomatis berdasarkan tipe soal untuk paket ini.</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;">
+                <div class="input-group" style="margin:0;"><label>PG</label><input type="number" id="mass-bobot-pg" class="input-text" value="2" min="0.1" step="0.1"></div>
+                <div class="input-group" style="margin:0;"><label>PGK</label><input type="number" id="mass-bobot-pgk" class="input-text" value="3" min="0.1" step="0.1"></div>
+                <div class="input-group" style="margin:0;"><label>Menjodohkan</label><input type="number" id="mass-bobot-jodoh" class="input-text" value="4" min="0.1" step="0.1"></div>
+                <div class="input-group" style="margin:0;"><label>Essay</label><input type="number" id="mass-bobot-essay" class="input-text" value="5" min="0.1" step="0.1"></div>
+            </div>
+            <button id="btn-simpan-bobot-massal" class="btn-3d" style="width:100%;background:var(--warning);"><i class="fas fa-sync-alt"></i> Terapkan Bobot</button>
+        </div>
+    </div>
+
+    <script src="common.js"></script>
+    <script src="dashboard.js"></script>
+</body>
+</html>

@@ -1,85 +1,58 @@
-# CBT SMAICH — Offline LAN Edition
+# CBT SMAICH — Offline LAN Edition (Full Online Feature Parity)
 
-Versi ini berjalan sepenuhnya di jaringan lokal sekolah. Satu komputer menjadi server; komputer/HP lain membuka alamat IP server melalui Wi-Fi/LAN yang sama. Tidak memerlukan Firebase, internet, CDN, atau layanan cloud.
+Versi ini berjalan sepenuhnya di jaringan lokal (LAN/Wi-Fi) sekolah dengan tampilan dan fitur lengkap seperti versi online. **Tidak memerlukan internet, Firebase, CDN, maupun `pip install`.**
 
 ## Kebutuhan
-- Python 3.10 atau lebih baru (tanpa pip install).
-- Komputer server Windows 10/11 atau Linux.
-- Perangkat peserta berada pada Wi-Fi/LAN yang sama.
+- Python 3.10 atau lebih baru (hanya standard library).
+- PC server Windows 10/11 atau Linux.
+- Perangkat peserta terhubung pada Wi-Fi/LAN sekolah yang sama.
 
-## Menjalankan di Windows
+## Cara Menjalankan di Windows
 1. Ekstrak folder repository.
 2. Buka folder `offline`.
 3. Klik dua kali `START-WINDOWS.bat`.
-4. Izinkan Python pada Windows Firewall untuk jaringan Private.
-5. Buka `http://localhost:8080` di komputer server.
-6. Cari IPv4 komputer server dengan `ipconfig`; peserta membuka `http://IP-KOMPUTER:8080`.
+4. Izinkan Python di Windows Firewall untuk jaringan **Private** (port `8080`).
+5. Di komputer server buka `http://localhost:8080`.
+6. Cek IPv4 server dengan `ipconfig`; peserta membuka `http://IP-KOMPUTER:8080`.
 
-## Menjalankan manual
-```bash
-python server.py --host 0.0.0.0 --port 8080
-```
-
-## Login awal
+## Login Awal
 - Username: `admin`
 - Password: `admin123`
 
-Segera ubah password admin melalui menu Pengguna setelah login.
+Segera ubah password admin melalui menu **Akun Saya** atau **Akses Pengguna**.
 
-## Penyimpanan dan backup
-Database SQLite berada di `offline/data/cbt_offline.db`. Matikan server sebelum menyalin file database untuk backup. Jangan menghapus folder `data` selama ujian berjalan.
+## Fitur Lengkap yang Dipertahankan dari Versi Online
+- **Halaman Login (`/`)**: Tampilan identik versi online, jam real-time WIB, auto/toggle Dark Mode, login lokal scrypt + session persisten di SQLite.
+- **Registrasi (`/registrasi`)**: Siswa (NIS 10 digit), Guru (ID Guru), Mode Admin Multi-role + tombol **All**, switch **Open Registrasi**, dan **Registrasi Massal Excel (`.xlsx`)** beserta download template.
+- **Dashboard (`/dashboard`)**:
+  - **Beranda**: Greeting, tombol **Preview Ujian (Mode Siswa)**, kartu statistik, **Grafik Partisipasi Siswa per Mata Pelajaran** (Canvas lokal tanpa CDN).
+  - **Bank Soal**:
+    - Tabel ringkasan per Mapel + Kelas dengan pengaturan inline **Jadwal Ujian**, **Durasi**, **Token** (+ tombol matikan token), dan **Acak Soal**.
+    - **Data Master** (tambah/hapus Mapel & Kelas).
+    - **Semua 4 tipe soal**: Pilihan Ganda (`PG`), PG Kompleks (`PGK`), `Menjodohkan`, dan `Essay / Uraian`.
+    - **Upload Media Lokal** (gambar, audio, video tersimpan di `offline/data/uploads/`) maupun Link Media URL untuk soal dan opsi A–E.
+    - **Import Massal** dari Excel (`.xlsx`) & Word (`.docx`) tanpa library eksternal + download template Excel 16 kolom & template Word `.doc`.
+    - **Export Excel**: Download paket soal per mapel/kelas & Download Semua bank soal (dengan sheet Ringkasan & pewarnaan tipe soal).
+    - **Geser urutan** (naik/turun), **Sisipkan soal**, **Preview soal** (tampilan siswa + dark mode), **Atur Bobot Massal**, **Edit Kelas Sasaran**, dan **Hapus Paket**.
+    - **Notifikasi Pelanggaran Pengawas** (floating alert di halaman Bank Soal dengan penerbitan **6 digit Token Pemulihan** dan tombol Hentikan Ujian).
+  - **Akses Pengguna** (Admin): Tabel akordion Guru/Admin, Email, Siswa dengan filter pencarian per kolom, Edit **Username/Password/Multi-role/Custom Role/Mapel/Kelas**, Download Daftar Pengguna & Download Semua Akun (`.xlsx` tanpa password).
+  - **Capaian Siswa**: Kartu ringkasan + rata-rata, tabel detail hasil + badge status (`NORMAL`, `WAKTU HABIS`, `DISKUALIFIKASI`, `DIHENTIKAN PAKSA`), **Koreksi Nilai Per Soal**, edit nilai akhir manual, Kosongkan Hasil, dan Download Excel Analisis Lengkap.
+  - **Monitoring & Log**: Daftar peserta aktif real-time (refresh otomatis 5 detik) dan log kejadian keamanan.
+  - **Akun Saya**: Edit nama, username, dan password dengan verifikasi password lama (tersedia di `/dashboard` dan `/attempt`).
+- **Portal Ujian (`/attempt`)**:
+  - Verifikasi Nama, Kelas, Mapel, cek jadwal otomatis, cek **Token Ujian** otomatis (disembunyikan jika tanpa token atau mode link `?mapel=...&kelas=...`), dan Mode Preview Guru/Admin.
+  - **WatermarkManager**, **SecurityManager** (anti-copy/paste/devtools/screenshot, layar penuh, blokir tombol Back, peringatan `beforeunload`).
+  - **Kunci Ujian + 6 digit Token Pemulihan** dari pengawas saat siswa keluar tab/layar penuh (maks. 3 pelanggaran otomatis diskualifikasi).
+  - Navigasi soal berwarna (Terjawab / Belum / Ragu-ragu), **Timer countdown sinkron server**, **Dual Autosave** (`localStorage` + SQLite), dan penilaian otomatis oleh server lokal.
 
-## Batasan versi offline awal
-- Login lokal, pengelolaan pengguna, bank soal PG, paket ujian, pengerjaan, autosave, pengumpulan dan rekap nilai tersedia.
-- Login Google, sinkronisasi Firebase/Firestore, Google Sheets, unggah file soal, soal esai/PG kompleks, dan pengawasan webcam belum tersedia di edisi offline ini.
-- Nilai PG dihitung oleh server lokal. Untuk penggunaan ujian resmi, lakukan uji coba beban dan backup database terlebih dahulu.
-- Server LAN memakai HTTP lokal; gunakan jaringan sekolah tertutup, aktifkan firewall hanya untuk jaringan Private, dan jangan meneruskan port ke internet.
+## Catatan Keterbatasan Mode Offline (Tanpa Internet)
+- **Login Google (OAuth)**, **Import langsung dari URL Google Drive**, dan **sinkronisasi otomatis ke Google Sheets** memerlukan internet sehingga tidak aktif di mode Offline LAN. Gunakan akun lokal serta fitur **Import/Export Excel & Word lokal** sebagai gantinya.
 
+## Penyimpanan & Backup
+- Database SQLite: `offline/data/cbt_offline.db`
+- File media soal: `offline/data/uploads/`
 
-## Mode kapasitas 200+ peserta (Windows 10/11)
+Matikan server sebelum menyalin folder `offline/data/` untuk backup.
 
-Server telah disetel untuk:
-- Thread pool dibatasi maksimum 256 koneksi aktif; antrean socket 512.
-- SQLite WAL, busy timeout 30 detik, synchronous NORMAL, cache 20 MB, dan indeks untuk pencarian ujian/hasil.
-- Session cookie HttpOnly + SameSite Strict dengan idle timeout 8 jam.
-- Pembatasan percobaan login per alamat IP dan per username. Ambang IP dibuat cukup tinggi untuk satu gelombang login sekolah (300 kegagalan/5 menit); jangan lakukan percobaan password salah massal.
-- Password disimpan sebagai hash scrypt, bukan plaintext.
-
-Jalankan server:
-```bat
-py -3 server.py --host 0.0.0.0 --port 8080 --workers 256
-```
-Gunakan PC server dengan SSD, RAM minimal 8 GB (disarankan 16 GB), CPU 4 core atau lebih, dan Ethernet gigabit ke switch utama. Sambungkan access point ke switch melalui kabel; jangan jadikan PC server sebagai hotspot. Untuk 200+ peserta, sebar perangkat pada beberapa access point yang kapasitasnya memadai dan kanal radio tidak saling mengganggu.
-
-### Firewall Windows
-Buka PowerShell sebagai Administrator, lalu jalankan:
-```powershell
-New-NetFirewallRule -DisplayName "CBT SMAICH LAN 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private
-```
-Jaringan Windows harus disetel sebagai **Private**. Jangan membuka port ini ke jaringan Public atau internet, dan jangan lakukan port forwarding pada router.
-
-### Uji beban sebelum hari ujian
-1. Buat akun uji terpisah di menu Pengguna (jangan memakai akun siswa sebenarnya).
-2. Siapkan file CSV berisi satu akun unik per baris dengan header `username,password`. Contoh:
-```csv
-username,password
-uji001,PasswordUji001!
-uji002,PasswordUji002!
-```
-3. Jalankan dari terminal folder `offline`:
-```bat
-py -3 load_test.py --base-url http://IP-SERVER:8080 --users-csv akun-uji.csv --concurrency 220
-```
-4. Jalankan tes dari laptop penguji yang tersambung ke LAN/Wi-Fi yang sama. Ulangi dengan beberapa client jika memungkinkan. Uji 50, 100, 150, 200, lalu 220 peserta; jangan langsung memakai seluruh siswa.
-5. Periksa p95, respons gagal, CPU, RAM, disk active time, dan kualitas Wi-Fi. Target operasional awal: tidak ada respons gagal, p95 login/API di bawah 2 detik, CPU tidak terus-menerus 100%, dan tidak ada antrean/timeout. Target ini harus dibuktikan pada perangkat dan jaringan sekolah, bukan diasumsikan.
-
-### Prosedur hari ujian
-- Hentikan update Windows, backup cloud, streaming, dan unduhan besar selama ujian.
-- Gunakan kabel Ethernet untuk server dan uplink access point.
-- Buat backup database sebelum ujian; tutup server sebelum menyalin `data/cbt_offline.db`.
-- Uji 1 kelas penuh, simulasi autosave, putus-sambung Wi-Fi, restart client, dan submit serentak.
-- Sediakan UPS untuk PC server dan perangkat jaringan.
-- Setelah ujian, ekspor/cadangkan database sebelum mematikan server.
-
-### Batas kapasitas yang jujur
-Angka 256 adalah batas worker server, **bukan jaminan** 256 peserta selalu lancar. Throughput nyata dipengaruhi CPU (khususnya hash scrypt saat login), RAM, SSD, access point, jumlah radio/client per AP, interferensi, dan pola autosave. SQLite cocok untuk satu server lokal dengan beban tulis terkontrol; bila uji 200+ menunjukkan antrean tulis atau p95 tinggi, langkah berikutnya adalah memindahkan database ke PostgreSQL pada LAN dan memisahkan reverse proxy/static assets. Jangan menyatakan sistem siap ujian resmi sebelum load test di jaringan sekolah lulus.
+## Uji Kapasitas 200+ Peserta
+Server menggunakan thread pool maksimum 256 koneksi aktif (`--workers 256`), SQLite WAL mode, busy timeout 30 detik, dan session persisten dengan cache memori. Lakukan uji beban di jaringan sekolah sebelum ujian resmi menggunakan `load_test.py`.

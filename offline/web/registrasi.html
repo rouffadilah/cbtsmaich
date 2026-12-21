@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id" translate="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="google" content="notranslate">
+    <title>Registrasi - CBT SMAICH (Offline LAN)</title>
+    <link rel="icon" type="image/png" href="logo-smaich.png">
+    <link rel="stylesheet" href="icons.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-page-bg">
+    <button id="btn-reg-dark-mode" class="btn-icon" title="Mode Gelap/Terang" style="position: absolute; top: 20px; right: 20px; font-size: 1.4rem; color: var(--text-muted); z-index: 1000;">
+        <i class="fas fa-moon"></i>
+    </button>
+
+    <div class="login-container">
+        <div class="login-card">
+            <div class="login-header">
+                <span class="login-badge"><i class="fas fa-user-plus"></i> Pendaftaran Offline</span>
+                <a href="/dashboard" style="display: inline-block;">
+                    <img src="logo-smaich.png" alt="Logo SMAICH" class="main-logo" title="Kembali ke Dashboard">
+                </a>
+                <div id="realtime-clock" class="realtime-clock">Menghubungkan waktu server...</div>
+                <h2 id="reg-title">REGISTRASI SISWA</h2>
+                <p>Buat akun siswa atau guru dengan alur yang sama seperti versi online.</p>
+            </div>
+
+            <div id="reg-status" class="auth-status info" role="status" aria-live="polite">Pilih jenis akun dan isi formulir pendaftaran.</div>
+
+            <div class="role-selection-container">
+                <div class="role-box active" id="select-siswa">
+                    <i class="fas fa-user-graduate"></i><span>SISWA</span>
+                </div>
+                <div class="role-box" id="select-guru">
+                    <i class="fas fa-chalkboard-teacher"></i><span>GURU</span>
+                </div>
+            </div>
+
+            <div id="admin-registration-options" style="display:none; background:#eff6ff; border:1px solid #93c5fd; padding:12px 14px; border-radius:8px; margin-bottom:20px;">
+                <div style="font-size:.82rem; font-weight:800; color:#1d4ed8; margin-bottom:8px;"><i class="fas fa-user-shield"></i> Mode Admin: Multi-role</div>
+                <div id="reg-role-admin-container" class="checkbox-container"></div>
+                <div style="font-size:.75rem; color:#475569; margin-top:8px;">Fitur All dan multi-role hanya tampil untuk akun Admin yang sedang login.</div>
+            </div>
+
+            <div id="mass-upload-box" style="background: #f0fdf4; border: 1px dashed #4ade80; padding: 15px; border-radius: 8px; margin-bottom: 20px; text-align: center;">
+                <p style="margin-top:0; margin-bottom:10px; font-size:0.85rem; color: var(--success); font-weight:bold;">
+                    <i class="fas fa-file-excel"></i> Registrasi Massal (<span id="lbl-role-massal">Siswa</span>)
+                </p>
+                <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                    <button type="button" id="btn-download-template" class="btn-3d" style="margin:0; padding: 7px 14px; font-size: 0.82rem; background-color: #10b981;">
+                        <i class="fas fa-download"></i> Template Excel
+                    </button>
+                    <label for="upload-massal" class="btn-3d" style="margin:0; padding: 7px 14px; font-size: 0.82rem; background-color: var(--info); cursor: pointer;">
+                        <i class="fas fa-upload"></i> Upload Excel
+                    </label>
+                    <input type="file" id="upload-massal" accept=".xlsx" style="display: none;">
+                </div>
+                <p id="mass-upload-status" style="margin-bottom:0; margin-top:10px; font-size:0.8rem; color:var(--warning); display:none;">
+                    <i class="fas fa-spinner fa-spin"></i> Sedang memproses akun secara otomatis...
+                </p>
+            </div>
+
+            <div id="reg-warning" style="display: none; background: #fee2e2; color: var(--danger); padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #f87171; text-align: center; font-weight: bold; font-size: 0.9rem;">
+                <i class="fas fa-lock"></i> Pendaftaran saat ini sedang ditutup.
+            </div>
+
+            <form id="register-form">
+                <input type="hidden" id="reg-role" value="siswa">
+                <div class="input-group"><label>Nama Lengkap</label><input type="text" id="reg-name" class="input-text" placeholder="Masukkan nama lengkap" autocomplete="name" required></div>
+                <div class="input-group"><label id="username-label">Nomor Peserta / NIS</label><input type="text" id="reg-username" class="input-text" placeholder="Masukkan NIS (10 Digit Angka)" autocomplete="username" required></div>
+                <div class="input-group" id="group-kelas-siswa"><label>Pilih Kelas</label><select id="reg-kelas-siswa" class="input-text"><option value="" disabled selected>Memuat data kelas...</option></select></div>
+                <div class="input-group" id="group-kelas-admin" style="display:none;"><label>Kelas (Mode Admin)</label><div id="reg-kelas-admin-container" class="checkbox-container"></div></div>
+                <div class="input-group" id="group-mapel-guru" style="display: none;"><label>Mata Pelajaran (Guru)</label><div id="reg-mapel-container" class="checkbox-container"></div></div>
+                <div class="input-group" id="group-kelas-guru" style="display: none;"><label>Kelas Ajar (Guru)</label><div id="reg-kelas-guru-container" class="checkbox-container"></div></div>
+                <div class="input-group"><label>Password</label><input type="password" id="reg-password" class="input-text" placeholder="Minimal 6 karakter" autocomplete="new-password" required></div>
+                <div class="input-group"><label>Konfirmasi Password</label><input type="password" id="reg-confirm-password" class="input-text" placeholder="Ketik ulang password" autocomplete="new-password" required></div>
+                <button type="submit" class="btn-3d" id="btn-submit" style="width:100%;">DAFTAR MANUAL</button>
+                <div style="margin-top: 20px; font-size: 0.9rem; text-align:center;">Sudah punya akun? <a href="/" style="font-weight:700;">Masuk di sini</a></div>
+            </form>
+
+            <div class="login-footer">&copy; 2026 IT Support SMAICH. All rights reserved.</div>
+        </div>
+    </div>
+
+    <script src="common.js"></script>
+    <script src="registrasi.js"></script>
+</body>
+</html>

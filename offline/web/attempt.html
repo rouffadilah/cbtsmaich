@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id" translate="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="google" content="notranslate">
+    <title>Ujian CBT - SMA Islam Cikal Harapan 1 (Offline LAN)</title>
+    <link rel="icon" type="image/png" href="logo-smaich.png">
+    <link rel="stylesheet" href="icons.css">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; -webkit-touch-callout: none; background-color: var(--bg-main); }
+        input, textarea, select { -webkit-user-select: auto !important; -ms-user-select: auto !important; user-select: auto !important; }
+        img { pointer-events: none; -webkit-user-drag: none; }
+    </style>
+</head>
+<body>
+    <div id="pre-exam-ui" class="pre-exam-container" style="position:relative;">
+        <div style="position:absolute;top:15px;right:15px;display:flex;gap:8px;z-index:10;">
+            <button id="btn-open-akun-saya" class="btn-icon" style="font-size:1.3rem;" title="Akun Saya"><i class="fas fa-user-circle"></i></button>
+            <button id="btn-attempt-dark-mode" class="btn-icon" style="font-size:1.35rem;color:var(--secondary);" title="Ganti Tema"><i class="fas fa-moon"></i></button>
+        </div>
+        <div class="login-container">
+            <div class="login-card" style="text-align:center;padding:34px 28px;">
+                <div class="login-header" style="margin-bottom:18px;">
+                    <span class="login-badge" id="portal-badge"><i class="fas fa-file-signature"></i> Portal Ujian Offline</span>
+                    <img src="logo-smaich.png" alt="Logo SMAICH" class="main-logo" style="margin:0 auto 8px auto;height:68px;">
+                    <div id="realtime-clock" class="realtime-clock">Menghubungkan waktu server...</div>
+                </div>
+                <h2 id="welcome-student" style="margin-bottom:16px;font-size:0.9rem;font-weight:500;color:var(--secondary);">Memuat Data...</h2>
+                <div class="warning-box" id="pre-exam-notice">
+                    <div style="font-weight:700;margin-bottom:4px;"><i class="fas fa-shield-alt"></i> Pengawasan Aktif</div>
+                    Keluar dari layar penuh atau membuka tab lain akan otomatis mengunci ujian dan memicu pelanggaran sistem (maks. 3 kali).
+                </div>
+                <div style="margin-bottom:14px;"><input type="text" id="input-nama-siswa" class="input-text" placeholder="Nama Lengkap" required></div>
+                <div class="input-group" style="margin-bottom:14px;"><select id="student-class" class="input-text" style="font-weight:600;"><option value="" disabled selected>-- Pilih Kelas Anda --</option></select></div>
+                <div class="input-group" style="margin-bottom:14px;"><select id="select-mapel" class="input-text" style="font-weight:600;"><option value="" disabled selected>-- Pilih Mapel Ujian --</option></select></div>
+                <div class="input-group" id="token-wrapper" style="margin-bottom:20px;display:none;"><input type="text" id="input-token" class="input-text" placeholder="TOKEN UJIAN" style="text-transform:uppercase;font-size:1.15rem;font-weight:800;letter-spacing:4px;text-align:center;color:var(--danger);"></div>
+                <div style="display:flex;justify-content:center;gap:12px;">
+                    <button id="btn-batal-kembali" class="btn-exit-modern" style="min-width:120px;justify-content:center;">Keluar</button>
+                    <button id="btn-verifikasi" class="btn-3d" style="min-width:120px;"><i class="fas fa-play"></i> Mulai</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="exam-workspace">
+        <header class="exam-header">
+            <div class="exam-header-center"><img src="logo-smaich.png" alt="Logo SMAICH"></div>
+            <div class="exam-header-bottom">
+                <div class="exam-header-left">
+                    <h3 id="exam-mapel-title" style="margin:0;font-size:0.86rem;color:var(--secondary);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">-</h3>
+                    <p id="exam-student-name" style="margin:0;font-size:0.76rem;color:var(--text-muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">-</p>
+                    <div class="realtime-clock-display" style="font-size:0.72rem;font-weight:700;color:var(--text-muted);margin-top:2px;"></div>
+                </div>
+                <div class="exam-header-right"><button id="btn-toggle-sidebar" class="btn-toggle-nav btn-3d btn-secondary" style="padding:8px 11px;"><i class="fas fa-th-large"></i></button></div>
+            </div>
+        </header>
+        <div class="exam-body">
+            <main class="question-area">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:14px;border-bottom:2px dashed var(--border-color);flex-wrap:wrap;gap:10px;">
+                    <div style="font-size:1.15rem;font-weight:800;color:var(--secondary);">Soal No. <span id="current-q-num" style="color:var(--primary);font-size:1.45rem;">1</span></div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <div style="display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;border:1.5px solid var(--border-color);background:var(--card-bg);">
+                            <i class="fas fa-stopwatch" style="color:var(--danger);"></i>
+                            <span id="timer-display" style="font-family:monospace;font-size:1.05rem;font-weight:800;color:var(--danger);letter-spacing:1px;">00:00:00</span>
+                        </div>
+                        <div id="badge-tipe-soal" style="background:var(--info);color:white;padding:5px 12px;border-radius:8px;font-size:0.78rem;font-weight:700;">PG</div>
+                    </div>
+                </div>
+                <div id="soal-content" style="flex:1;margin-bottom:20px;"></div>
+                <div class="nav-bottom-container">
+                    <button id="btn-prev" class="btn-3d btn-secondary" style="width:58px;"><i class="fas fa-chevron-left"></i></button>
+                    <label class="btn-3d" style="background-color:var(--warning);display:flex;align-items:center;gap:8px;cursor:pointer;padding:10px 18px;">
+                        <input type="checkbox" id="cb-ragu" style="transform:scale(1.25);"> Ragu-ragu
+                    </label>
+                    <button id="btn-next" class="btn-3d" style="width:58px;"><i class="fas fa-chevron-right"></i></button>
+                </div>
+            </main>
+            <aside id="sidebar-nav" class="sidebar-area">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                    <h3 style="margin:0;font-size:1.08rem;color:var(--secondary);"><i class="fas fa-list-ol"></i> Navigasi Soal</h3>
+                    <button id="btn-close-sidebar" style="display:none;background:transparent;border:none;font-size:1.2rem;color:var(--text-muted);cursor:pointer;"><i class="fas fa-times"></i></button>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;font-size:0.78rem;background:var(--card-bg);padding:10px 12px;border-radius:8px;border:1px solid var(--border-color);">
+                    <div style="display:flex;align-items:center;gap:5px;"><div style="width:12px;height:12px;background:var(--success);border-radius:3px;"></div> Terjawab</div>
+                    <div style="display:flex;align-items:center;gap:5px;"><div style="width:12px;height:12px;background:white;border:1px solid #cbd5e1;border-radius:3px;"></div> Belum</div>
+                    <div style="display:flex;align-items:center;gap:5px;"><div style="width:12px;height:12px;background:var(--warning);border-radius:3px;"></div> Ragu</div>
+                </div>
+                <div id="grid-nav-soal" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px;overflow-y:auto;align-content:start;"></div>
+                <div style="margin-top:auto;padding-top:18px;text-align:center;">
+                    <div id="autosave-indicator" style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px;">Autosave lokal &amp; server aktif</div>
+                    <div style="font-size:0.82rem;color:var(--danger);margin-bottom:10px;font-weight:bold;"><i class="fas fa-exclamation-triangle"></i> Pelanggaran: <span id="violation-count">0</span>/3</div>
+                    <button id="btn-selesai-ujian" class="btn-3d" style="width:100%;background-color:var(--danger);"><i class="fas fa-flag-checkered"></i> Selesai</button>
+                </div>
+            </aside>
+            <div id="overlay-sidebar" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);"></div>
+        </div>
+    </div>
+
+    <!-- PROCTOR SECURITY RECOVERY LOCK SCREEN -->
+    <div id="cbt-security-lock">
+        <div class="security-box">
+            <div style="font-size:46px;margin-bottom:10px;">🔐</div>
+            <h2 style="margin:0 0 8px;">Ujian Dikunci Sementara</h2>
+            <p id="cbt-security-student" style="color:#cbd5e1;margin:0 0 8px;">Siswa</p>
+            <div class="reason"><b>Pelanggaran terdeteksi</b><br><span id="cbt-security-reason">-</span></div>
+            <p style="font-size:0.88rem;color:#cbd5e1;">Untuk melanjutkan, minta pengawas/admin memberikan 6 digit token pemulihan yang muncul di Dashboard (menu Bank Soal).</p>
+            <input id="cbt-security-token" maxlength="8" inputmode="numeric" autocomplete="off" placeholder="MENUNGGU TOKEN" disabled>
+            <button id="cbt-security-resume" type="button" disabled>Lanjutkan Ujian</button>
+            <div id="cbt-security-status" style="margin-top:9px;font-size:0.82rem;color:#93c5fd;">Mengirim laporan ke dashboard pengawas...</div>
+        </div>
+    </div>
+
+    <!-- MODAL AKUN SAYA -->
+    <div id="modal-akun-saya" class="modal">
+        <div class="modal-content" style="max-width:480px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+                <h3 style="margin:0;color:var(--secondary);"><i class="fas fa-user-circle"></i> Akun Saya</h3>
+                <button type="button" id="btn-close-akun-saya" class="btn-icon"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="account-status" class="auth-status info">Perbarui data akun Anda.</div>
+            <form id="form-akun-saya">
+                <div class="input-group"><label>Nama Lengkap</label><input type="text" id="account-name" class="input-text" required></div>
+                <div class="input-group"><label>Username / NIS / ID Guru</label><input type="text" id="account-username" class="input-text" required></div>
+                <div class="input-group"><label>Role</label><input type="text" id="account-role" class="input-text" readonly style="font-weight:700;"></div>
+                <div id="account-password-section" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-color);">
+                    <div class="input-group"><label>Password Lama</label><input type="password" id="account-current-password" class="input-text" placeholder="Wajib jika ganti username/password"></div>
+                    <div class="input-group"><label>Password Baru (opsional)</label><input type="password" id="account-new-password" class="input-text" placeholder="Minimal 6 karakter"></div>
+                    <div class="input-group"><label>Konfirmasi Password Baru</label><input type="password" id="account-confirm-password" class="input-text" placeholder="Ulangi password baru"></div>
+                </div>
+                <button type="submit" id="btn-save-akun-saya" class="btn-3d" style="width:100%;background:var(--success);"><i class="fas fa-save"></i> Simpan Perubahan</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL ALERT & CONFIRM -->
+    <div id="modal-custom-alert" class="modal">
+        <div class="modal-content" style="max-width:400px;text-align:center;">
+            <i id="alert-icon" class="fas fa-info-circle fa-4x" style="color:var(--info);margin-bottom:14px;"></i>
+            <h3 id="alert-title" style="margin-bottom:8px;">Informasi</h3>
+            <p id="alert-message" style="margin-bottom:22px;color:var(--text-muted);white-space:pre-line;">Pesan</p>
+            <button id="btn-alert-ok" class="btn-3d" style="width:100%;">OK, Mengerti</button>
+        </div>
+    </div>
+    <div id="modal-custom-confirm" class="modal">
+        <div class="modal-content" style="max-width:400px;text-align:center;">
+            <i id="confirm-icon" class="fas fa-question-circle fa-4x" style="color:var(--warning);margin-bottom:14px;"></i>
+            <h3 id="confirm-title" style="margin-bottom:8px;">Konfirmasi</h3>
+            <p id="confirm-message" style="margin-bottom:22px;color:var(--text-muted);white-space:pre-line;">Apakah Anda yakin?</p>
+            <div style="display:flex;gap:10px;">
+                <button id="btn-confirm-cancel" class="btn-3d btn-secondary" style="flex:1;">Batal</button>
+                <button id="btn-confirm-ok" class="btn-3d" style="flex:1;">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="common.js"></script>
+    <script src="attempt.js"></script>
+</body>
+</html>
