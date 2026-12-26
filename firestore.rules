@@ -75,10 +75,7 @@ service cloud.firestore {
     match /hasil_ujian/{hasilId} {
       // Staff may read all results; students may read only their own result.
       allow read: if isStaff() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create: if isStaff() || (signedIn()
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.mataPelajaran is string
-        && request.resource.data.jawaban is map);
+      allow create: if isStaff();
       allow update, delete: if isStaff();
     }
 
