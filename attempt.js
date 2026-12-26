@@ -660,7 +660,7 @@ async function selesaiUjian(statusAkhir = "NORMAL") {
             formData.append("kelas", payload.kelas);
             formData.append("mapel", payload.mataPelajaran);
             formData.append("nilai", payload.skor);
-            formData.append("status", payload.statusPelanggaran);
+            formData.append("status", statusAkhir);
 
             fetch(URL_GOOGLE_SCRIPT, {
                 method: 'POST',

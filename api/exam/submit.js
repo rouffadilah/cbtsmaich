@@ -11,7 +11,7 @@ function send(res, status, data) { res.status(status).setHeader('Content-Type', 
 function rolesOf(profile) { const value = profile.role ?? profile.roles ?? []; return (Array.isArray(value) ? value : [value]).map(v => String(v).trim().toLowerCase()); }
 function asArray(value) { return Array.isArray(value) ? value : value == null ? [] : [value]; }
 function shuffle(items) { const result = [...items]; for (let i = result.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [result[i], result[j]] = [result[j], result[i]]; } return result; }
-function publicQuestion(id, data) { const safe = { id, ...data }; ['kunci_jawaban','jawaban_benar','answer','answers','correctAnswer','correctAnswers','kunci','pembahasan'].forEach(key => delete safe[key]); return safe; }
+function publicQuestion(id, data) { const safe = { id, ...data }; ['kunci_jawaban','jawaban_benar','answer','answers','correctAnswer','correctAnswers','kunciJawaban','jawabanBenar','answerKey','correct_answer','kunci','pembahasan'].forEach(key => delete safe[key]); return safe; }
 function scoreObjective(questions, answers) {
   let totalWeight = 0, earnedWeight = 0; const essayAnswers = {};
   for (const q of questions) {
@@ -66,7 +66,7 @@ module.exports = async (req, res) => {
       const attempt = attemptSnap.data();
       if (attempt.uid !== decoded.uid || attempt.mataPelajaran !== subject || attempt.kelas !== studentClass) return send(res, 403, { error: 'Sesi ujian tidak sesuai dengan akun ini.' });
       if (attempt.status !== 'in_progress') return send(res, 409, { error: 'Ujian ini sudah dikumpulkan.' });
-      if (!attempt.expiresAt || attempt.expiresAt.toMillis() < Date.now()) return send(res, 403, { error: 'Waktu ujian telah habis. Hubungi pengawas.' });
+      if (!attempt.expiresAt || attempt.expiresAt.toMillis() + 30000 < Date.now()) return send(res, 403, { error: 'Waktu ujian telah habis. Hubungi pengawas.' });
       const ids = Array.isArray(attempt.questionIds) ? attempt.questionIds : [];
       if (!ids.length || ids.length > 300 || Object.keys(answers).some(id => !ids.includes(id))) return send(res, 400, { error: 'Daftar soal atau jawaban tidak valid.' });
       const docs = await db.getAll(...ids.map(id => db.collection('bank_soal').doc(id)));
