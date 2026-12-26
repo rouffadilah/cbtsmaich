@@ -60,8 +60,16 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if isAdmin() || isSelf(uid);
-      allow create: if (isSelf(uid) && request.resource.data.role is list && request.resource.data.username is string && request.resource.data.nama is string)
-        || (isAdmin() && request.resource.data.role is list && request.resource.data.username is string && request.resource.data.nama is string);
+      allow create: if (isSelf(uid)
+        && request.resource.data.role is list
+        && request.resource.data.role.size() == 1
+        && request.resource.data.role[0] in ['siswa', 'guru']
+        && request.resource.data.username is string
+        && request.resource.data.nama is string)
+        || (isAdmin()
+        && request.resource.data.role is list
+        && request.resource.data.username is string
+        && request.resource.data.nama is string);
       allow update: if isAdmin()
         || (isSelf(uid) && request.resource.data.role == resource.data.role
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nama', 'username', 'updatedAt']));
