@@ -1,12 +1,12 @@
 import { auth, db } from './firebase-config.js'; 
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
-import { collection, getDocs, addDoc, doc, getDoc, query, where } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+import { collection, getDocs, doc, getDoc, query, where } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
 const examState = {
     student: null, mapelTerpilih: "", arraySoal: [], currentIndex: 0,
     jawabanSiswa: {}, raguRagu: {}, timerInterval: null, durasiDetik: 0,
     pelanggaran: 0, maxPelanggaran: 3, isExamActive: false, previewMode: false,
-    matchingOptions: {}
+    matchingOptions: {}, attemptId: null, expiresAt: null, kelasTerpilih: null
 };
 
 // --- FUNGSI AUTOSAVE PENYIMPANAN LOKAL ---
@@ -14,10 +14,7 @@ const simpanJawabanLokal = () => {
     if (!examState.student || !examState.mapelTerpilih) return;
     // Buat kunci unik berdasarkan ID siswa dan Mapel
     const localKey = `cbt_ans_${examState.student.uid}_${examState.mapelTerpilih}`;
-    const dataToSave = {
-        jawabanSiswa: examState.jawabanSiswa,
-        raguRagu: examState.raguRagu
-    };
+    const dataToSave = { attemptId: examState.attemptId, expiresAt: examState.expiresAt || null, mataPelajaran: examState.mapelTerpilih, kelas: examState.kelasTerpilih || null, jawabanSiswa: examState.jawabanSiswa, raguRagu: examState.raguRagu };
     localStorage.setItem(localKey, JSON.stringify(dataToSave));
 };
 
@@ -246,105 +243,50 @@ document.getElementById('btn-verifikasi').onclick = async () => {
         const jadwalKey = `${examState.mapelTerpilih}_${kelasSiswa}`;
         if (examState.previewMode) console.info('[CBT Preview] Mode preview aktif: jadwal/token produksi dilewati dan hasil tidak disimpan.');
 
-     // --- OTOMATISASI JADWAL UJIAN ---
-        const jadwalSnap = await getDoc(doc(db, "pengaturan", "jadwal_ujian"));
-        const timeSnap = await getDoc(doc(db, "pengaturan", "waktu_ujian"));
-
-        const jadwalMulaiStr = jadwalSnap.exists() ? jadwalSnap.data()[jadwalKey] : null;
-        let durasiMenit = 90; // Default 90 menit jika tidak diatur
-        
-        if (timeSnap.exists() && timeSnap.data()[jadwalKey]) {
-            durasiMenit = parseInt(timeSnap.data()[jadwalKey]);
-        }
-        
-        // Simpan durasi ke variabel global agar timer countdown ujian berjalan
-        examState.durasiDetik = durasiMenit * 60;
-
-        // 4. PENGECEKAN WAKTU UJIAN (Hanya dicek jika guru MENGISI jadwal)
-        if (!examState.previewMode && jadwalMulaiStr) {
-            const waktuMulai = new Date(jadwalMulaiStr).getTime();
-            const waktuSelesai = waktuMulai + (durasiMenit * 60 * 1000);
-            const waktuSekarang = new Date().getTime();
-
-            if (waktuSekarang < waktuMulai) {
-                const formatJadwal = new Date(jadwalMulaiStr).toLocaleString('id-ID', {day:'2-digit', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'});
-                throw new Error(`Akses Ditolak: Ujian belum dimulai! Ujian ini dijadwalkan terbuka otomatis pada:\n${formatJadwal} WIB.`);
-            }
-
-            if (waktuSekarang > waktuSelesai) {
-                throw new Error("Akses Ditolak: Waktu pelaksanaan ujian ini sudah berakhir dan link telah otomatis ditutup.");
-            }
-        }
-
-        // 5. PENGECEKAN TOKEN (Hanya dicek jika guru MENGISI token di dashboard)
-        if (!examState.previewMode && !isLinkMode) {
-            const tokenSnap = await getDoc(doc(db, "pengaturan", "token_ujian"));
-            const tokenKeyDb = `token_${examState.mapelTerpilih}_${kelasSiswa}`;
-            
-            let isTokenRequired = false;
-            let currentTokenDb = "";
-
-            if (tokenSnap.exists() && tokenSnap.data()[tokenKeyDb]) {
-                const tokenData = tokenSnap.data()[tokenKeyDb];
-                currentTokenDb = typeof tokenData === 'object' ? tokenData.code : tokenData;
-                
-                // Cek apakah di database ada kodenya
-                if (currentTokenDb && currentTokenDb.trim() !== "") {
-                    isTokenRequired = true;
-                }
-            }
-
-            // Jika Pengawas mengaktifkan token, maka wajib mencocokkan input siswa
-            if (isTokenRequired) {
-                if (tokenInput !== currentTokenDb) {
-                    throw new Error("Token yang Anda masukkan SALAH!");
-                }
-            }
-        }
-        
-        // --- AMBIL SOAL DARI DATABASE ---
-        const qSoal = query(collection(db, "bank_soal"), where("mataPelajaran", "==", examState.mapelTerpilih));
-        const soalSnap = await getDocs(qSoal);
-        
-        examState.arraySoal = [];
-        soalSnap.forEach(d => {
-            let data = d.data();
-            let arrKelas = Array.isArray(data.kelas) ? data.kelas : [data.kelas];
-            // Filter agar hanya memunculkan soal untuk kelas siswa tersebut
-            if (arrKelas.includes(kelasSiswa) || arrKelas.includes("Umum") || arrKelas.length === 0) { 
-                examState.arraySoal.push({id: d.id, ...data}); 
-            }
-        });
-
-        if (examState.arraySoal.length === 0) throw new Error("Soal belum tersedia untuk kelas & mapel ini.");
-
-        // --- LOGIKA CEK STATUS ACAK SOAL ---
-        const acakSnap = await getDoc(doc(db, "pengaturan", "acak_soal"));
-        let isAcak = false;
-        if (acakSnap.exists() && acakSnap.data()[jadwalKey]) {
-            isAcak = acakSnap.data()[jadwalKey];
-        }
-
-        if (isAcak) {
-            // Algoritma Fisher-Yates Shuffle
-            for (let i = examState.arraySoal.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [examState.arraySoal[i], examState.arraySoal[j]] = [examState.arraySoal[j], examState.arraySoal[i]];
-            }
+        // Preview guru tetap menggunakan akses staf yang dibatasi Firestore Rules.
+        if (examState.previewMode) {
+            const previewQuery = query(collection(db, 'bank_soal'), where('mataPelajaran', '==', examState.mapelTerpilih));
+            const previewSnap = await getDocs(previewQuery);
+            examState.arraySoal = [];
+            previewSnap.forEach(d => { const data = d.data(); const classes = Array.isArray(data.kelas) ? data.kelas : [data.kelas]; if (classes.includes(kelasSiswa) || classes.includes('Umum') || classes.length === 0) examState.arraySoal.push({ id: d.id, ...data }); });
+            if (!examState.arraySoal.length) throw new Error('Soal preview belum tersedia untuk kelas dan mapel ini.');
+            examState.arraySoal.sort((a,b) => (a.nomor_soal || 0) - (b.nomor_soal || 0));
+            examState.durasiDetik = 90 * 60;
         } else {
-            examState.arraySoal.sort((a, b) => (a.nomor_soal || 0) - (b.nomor_soal || 0));
+            // Siswa tidak membaca bank_soal langsung. Kunci jawaban tetap berada di server.
+            const currentUser = auth.currentUser;
+            if (!currentUser) throw new Error('Sesi login berakhir. Silakan masuk kembali.');
+            const localKey = `cbt_ans_${examState.student.uid}_${examState.mapelTerpilih}`;
+            let savedData = null;
+            try { savedData = JSON.parse(localStorage.getItem(localKey) || 'null'); } catch (_) {}
+            const canResume = !!(savedData && savedData.attemptId && savedData.mataPelajaran === examState.mapelTerpilih && savedData.kelas === kelasSiswa);
+            const idToken = await currentUser.getIdToken(true);
+            const apiResponse = await fetch('/api/exam/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` }, body: JSON.stringify({ action: canResume ? 'resume' : 'start', attemptId: canResume ? savedData.attemptId : undefined, mataPelajaran: examState.mapelTerpilih, kelas: kelasSiswa, token: tokenInput }) });
+            const apiData = await apiResponse.json().catch(() => ({}));
+            if (!apiResponse.ok) throw new Error(apiData.error || 'Server menolak permintaan memulai/melanjutkan ujian.');
+            if (!Array.isArray(apiData.questions) || !apiData.questions.length || !apiData.attemptId) throw new Error('Respons server tidak lengkap. Hubungi pengawas.');
+            examState.attemptId = apiData.attemptId;
+            examState.expiresAt = apiData.expiresAt;
+            examState.kelasTerpilih = kelasSiswa;
+            examState.arraySoal = apiData.questions;
+            const expiresAt = new Date(apiData.expiresAt).getTime();
+            examState.durasiDetik = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+            if (!examState.durasiDetik) throw new Error('Waktu sesi ujian sudah habis.');
         }
-
-        // --- MUAT JAWABAN TERSIMPAN (AUTOSAVE) ---
+        examState.jawabanSiswa = {};
+        examState.raguRagu = {};        // --- MUAT JAWABAN TERSIMPAN (AUTOSAVE) ---
         const localKey = `cbt_ans_${examState.student.uid}_${examState.mapelTerpilih}`;
         const savedData = localStorage.getItem(localKey);
         if (savedData) {
             try {
                 const parsed = JSON.parse(savedData);
-                if (parsed.jawabanSiswa) examState.jawabanSiswa = parsed.jawabanSiswa;
-                if (parsed.raguRagu) examState.raguRagu = parsed.raguRagu;
+                if (parsed.attemptId === examState.attemptId && parsed.mataPelajaran === examState.mapelTerpilih && parsed.kelas === kelasSiswa) {
+                    if (parsed.jawabanSiswa) examState.jawabanSiswa = parsed.jawabanSiswa;
+                    if (parsed.raguRagu) examState.raguRagu = parsed.raguRagu;
+                }
             } catch(e) { console.error("Gagal memuat autosave", e); }
         }
+        simpanJawabanLokal();
 
         // --- MASUK KE RUANG UJIAN ---
         SecurityManager.startStrictExamMode();
@@ -703,64 +645,14 @@ async function selesaiUjian(statusAkhir = "NORMAL") {
 
     document.body.innerHTML = '<div style="display:flex; justify-content:center; align-items:center; height:100vh; flex-direction:column; background:var(--bg-main);"><i class="fas fa-spinner fa-spin fa-4x" style="color:var(--primary); margin-bottom:20px;"></i><h2 style="color:var(--secondary); font-family:sans-serif; text-align:center;">Menyimpan Lembar Jawaban...</h2><p style="color:var(--text-muted);">Mohon jangan tutup atau kembali dari halaman ini.</p></div>';
 
-    let totalBobotPG = 0;
-    let skorDiperolehPG = 0;
-
-    examState.arraySoal.forEach(s => {
-        const tipeSoal = (s.tipe || s.tipe_soal || 'PG').toUpperCase();
-        const bobot = parseFloat(s.bobot) || 1;
-        const jwb = examState.jawabanSiswa[s.id];
-
-        if(tipeSoal === 'PG') {
-            totalBobotPG += bobot;
-            const kunci = s.kunci_jawaban || s.jawaban_benar;
-            if(jwb === kunci) { skorDiperolehPG += bobot; }
-        } 
-        else if (tipeSoal === 'PGK') {
-            totalBobotPG += bobot;
-            let kunciArr = Array.isArray(s.kunci_jawaban) ? s.kunci_jawaban : [];
-            let jwbArr = Array.isArray(jwb) ? jwb : [];
-            if(kunciArr.length > 0 && jwbArr.length === kunciArr.length && kunciArr.every(k => jwbArr.includes(k))) {
-                skorDiperolehPG += bobot;
-            }
-        }
-        else if (tipeSoal === 'MENJODOHKAN') {
-            totalBobotPG += bobot;
-            if (s.pasangan && Array.isArray(s.pasangan)) {
-                let totalPairs = s.pasangan.length;
-                let correctPairs = 0;
-                let jwbObj = typeof jwb === 'object' ? jwb : {};
-                s.pasangan.forEach(p => {
-                    if (jwbObj[p.kiri] === p.kanan) correctPairs++;
-                });
-                if (totalPairs > 0) {
-                    skorDiperolehPG += (correctPairs / totalPairs) * bobot;
-                }
-            }
-        }
-    });
-    
-    let skorAkhir = 0;
-    if(totalBobotPG > 0) skorAkhir = Math.round((skorDiperolehPG / totalBobotPG) * 100);
-
-    const payload = {
-        uid: examState.student.uid,
-        nama: examState.student.nama,
-        username: examState.student.username,
-        kelas: kelasSiswa,
-        mataPelajaran: examState.mapelTerpilih,
-        jawaban: examState.jawabanSiswa,
-        pelanggaran: examState.pelanggaran,
-        skorPG: skorAkhir,
-        skor: skorAkhir, 
-        waktuSubmit: new Date().toISOString(),
-        statusPelanggaran: statusAkhir
-    };
-
     try {
-        // SIMPAN KE FIREBASE
-        await addDoc(collection(db, "hasil_ujian"), payload);
-        
+        const currentUser = auth.currentUser;
+        if (!currentUser || !examState.attemptId) throw new Error('Sesi ujian tidak ditemukan. Jawaban lokal tetap dipertahankan.');
+        const idToken = await currentUser.getIdToken(true);
+        const response = await fetch('/api/exam/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` }, body: JSON.stringify({ action: 'submit', attemptId: examState.attemptId, mataPelajaran: examState.mapelTerpilih, kelas: kelasSiswa, jawaban: examState.jawabanSiswa, pelanggaran: examState.pelanggaran, statusPelanggaran: statusAkhir }) });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Server gagal menerima jawaban.');
+        const payload = { nama: examState.student.nama, username: examState.student.username, kelas: kelasSiswa, mataPelajaran: examState.mapelTerpilih, skor: result.skorPG, status: result.statusPenilaian };
         // HAPUS AUTOSAVE LOKAL KARENA UJIAN SELESAI
         localStorage.removeItem(`cbt_ans_${examState.student.uid}_${examState.mapelTerpilih}`);
         
@@ -774,7 +666,7 @@ async function selesaiUjian(statusAkhir = "NORMAL") {
             formData.append("kelas", payload.kelas);
             formData.append("mapel", payload.mataPelajaran);
             formData.append("nilai", payload.skor);
-            formData.append("status", payload.statusPelanggaran);
+            formData.append("status", statusAkhir);
 
             fetch(URL_GOOGLE_SCRIPT, {
                 method: 'POST',
@@ -790,7 +682,7 @@ async function selesaiUjian(statusAkhir = "NORMAL") {
                 <h2 style="color:var(--secondary); font-family:sans-serif; margin-bottom: 10px; font-size: 2rem;">Selamat!</h2>
                 <p style="color:var(--text-muted); font-size: 1.1rem; max-width: 500px;">Jawaban Anda telah berhasil direkam dengan aman oleh server.</p>
                 <div style="background: #f0fdf4; border: 1px dashed #4ade80; padding: 15px 25px; border-radius: 8px; margin-top: 25px;">
-                    <p style="color:#166534; font-size: 0.95rem; font-weight: 600; margin: 0;">Anda sudah bisa menutup tab browser ini atau menekan tombol di bawah untuk keluar dari akun.</p>
+                    <p style="color:#166534; font-size: 0.95rem; font-weight: 600; margin: 0;">${result.statusPenilaian === 'menunggu_penilaian_esai' ? 'Nilai objektif telah dihitung. Jawaban esai menunggu penilaian guru.' : 'Jawaban dan nilai objektif telah diproses server.'}</p>
                 </div>
                 <button onclick="localStorage.clear(); window.location.replace('/')" class="btn-3d" style="margin-top: 25px; padding: 12px 25px; font-size: 1rem;"><i class="fas fa-sign-out-alt"></i> Keluar</button>
             </div>
