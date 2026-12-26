@@ -45,10 +45,27 @@ module.exports = async (req, res) => {
     const durationMinutes = Number.parseInt(durationSnap.exists ? durationSnap.data()[scheduleKey] : null, 10) || 90;
     if (durationMinutes < 1 || durationMinutes > 360) return send(res, 400, { error: 'Durasi ujian tidak valid.' });
     const scheduled = scheduleSnap.exists ? scheduleSnap.data()[scheduleKey] : null;
-    if (scheduled) { const start = new Date(scheduled).getTime(); if (!Number.isFinite(start)) return send(res, 400, { error: 'Jadwal ujian tidak valid.' }); if (Date.now() < start) return send(res, 403, { error: 'Ujian belum dimulai.' }); if (Date.now() > start + durationMinutes * 60000) return send(res, 403, { error: 'Waktu ujian telah berakhir.' }); }
     const tokenKey = 'token_' + subject + '_' + studentClass, tokenData = tokenSnap.exists ? tokenSnap.data()[tokenKey] : null;
     const requiredToken = tokenData && typeof tokenData === 'object' ? tokenData.code : tokenData;
-    if (requiredToken && String(requiredToken).trim() && String(body.token || '').trim().toUpperCase() !== String(requiredToken).trim().toUpperCase()) return send(res, 403, { error: 'Token ujian tidak sesuai.' });
+    if (action === 'resume') {
+      const attemptId = String(body.attemptId || '').trim();
+      if (!/^[A-Za-z0-9_-]{10,100}$/.test(attemptId)) return send(res, 400, { error: 'ID sesi untuk dilanjutkan tidak valid.' });
+      const attemptRef = db.collection('exam_attempts').doc(attemptId), attemptSnap = await attemptRef.get();
+      if (!attemptSnap.exists) return send(res, 404, { error: 'Sesi ujian tersimpan tidak ditemukan. Hubungi pengawas.' });
+      const attempt = attemptSnap.data();
+      if (attempt.uid !== decoded.uid || attempt.mataPelajaran !== subject || attempt.kelas !== studentClass) return send(res, 403, { error: 'Sesi tersimpan bukan milik akun, kelas, atau mata pelajaran ini.' });
+      if (attempt.status !== 'in_progress') return send(res, 409, { error: 'Sesi ujian ini sudah dikumpulkan atau tidak aktif.' });
+      if (!attempt.expiresAt || attempt.expiresAt.toMillis() <= Date.now()) return send(res, 403, { error: 'Waktu sesi ujian telah berakhir. Hubungi pengawas.' });
+      const ids = Array.isArray(attempt.questionIds) ? attempt.questionIds : [];
+      if (!ids.length || ids.length > 300) return send(res, 409, { error: 'Daftar soal sesi tidak valid. Hubungi pengawas.' });
+      const docs = await db.getAll(...ids.map(id => db.collection('bank_soal').doc(id)));
+      if (docs.some(doc => !doc.exists)) return send(res, 409, { error: 'Soal sesi tidak tersedia lagi. Hubungi pengawas.' });
+      return send(res, 200, { attemptId, expiresAt: attempt.expiresAt.toDate().toISOString(), questions: docs.map((doc,i) => publicQuestion(ids[i], doc.data())), resumed: true });
+    }
+    if (action === 'start') {
+      if (scheduled) { const start = new Date(scheduled).getTime(); if (!Number.isFinite(start)) return send(res, 400, { error: 'Jadwal ujian tidak valid.' }); if (Date.now() < start) return send(res, 403, { error: 'Ujian belum dimulai.' }); if (Date.now() > start + durationMinutes * 60000) return send(res, 403, { error: 'Waktu ujian telah berakhir.' }); }
+      if (requiredToken && String(requiredToken).trim() && String(body.token || '').trim().toUpperCase() !== String(requiredToken).trim().toUpperCase()) return send(res, 403, { error: 'Token ujian tidak sesuai.' });
+    }
     if (action === 'start') {
       const snap = await db.collection('bank_soal').where('mataPelajaran', '==', subject).get(), questions = [];
       snap.forEach(doc => { const data = doc.data(), classes = asArray(data.kelas).map(String); if (classes.includes(studentClass) || classes.includes('Umum') || classes.length === 0) questions.push({ id: doc.id, data }); });

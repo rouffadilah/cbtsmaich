@@ -6,7 +6,7 @@ const examState = {
     student: null, mapelTerpilih: "", arraySoal: [], currentIndex: 0,
     jawabanSiswa: {}, raguRagu: {}, timerInterval: null, durasiDetik: 0,
     pelanggaran: 0, maxPelanggaran: 3, isExamActive: false, previewMode: false,
-    matchingOptions: {}, attemptId: null
+    matchingOptions: {}, attemptId: null, expiresAt: null, kelasTerpilih: null
 };
 
 // --- FUNGSI AUTOSAVE PENYIMPANAN LOKAL ---
@@ -14,10 +14,7 @@ const simpanJawabanLokal = () => {
     if (!examState.student || !examState.mapelTerpilih) return;
     // Buat kunci unik berdasarkan ID siswa dan Mapel
     const localKey = `cbt_ans_${examState.student.uid}_${examState.mapelTerpilih}`;
-    const dataToSave = {
-        jawabanSiswa: examState.jawabanSiswa,
-        raguRagu: examState.raguRagu
-    };
+    const dataToSave = { attemptId: examState.attemptId, expiresAt: examState.expiresAt || null, mataPelajaran: examState.mapelTerpilih, kelas: examState.kelasTerpilih || null, jawabanSiswa: examState.jawabanSiswa, raguRagu: examState.raguRagu };
     localStorage.setItem(localKey, JSON.stringify(dataToSave));
 };
 
@@ -259,12 +256,18 @@ document.getElementById('btn-verifikasi').onclick = async () => {
             // Siswa tidak membaca bank_soal langsung. Kunci jawaban tetap berada di server.
             const currentUser = auth.currentUser;
             if (!currentUser) throw new Error('Sesi login berakhir. Silakan masuk kembali.');
+            const localKey = `cbt_ans_${examState.student.uid}_${examState.mapelTerpilih}`;
+            let savedData = null;
+            try { savedData = JSON.parse(localStorage.getItem(localKey) || 'null'); } catch (_) {}
+            const canResume = !!(savedData && savedData.attemptId && savedData.mataPelajaran === examState.mapelTerpilih && savedData.kelas === kelasSiswa);
             const idToken = await currentUser.getIdToken(true);
-            const apiResponse = await fetch('/api/exam/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` }, body: JSON.stringify({ action: 'start', mataPelajaran: examState.mapelTerpilih, kelas: kelasSiswa, token: tokenInput }) });
+            const apiResponse = await fetch('/api/exam/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` }, body: JSON.stringify({ action: canResume ? 'resume' : 'start', attemptId: canResume ? savedData.attemptId : undefined, mataPelajaran: examState.mapelTerpilih, kelas: kelasSiswa, token: tokenInput }) });
             const apiData = await apiResponse.json().catch(() => ({}));
-            if (!apiResponse.ok) throw new Error(apiData.error || 'Server menolak permintaan memulai ujian.');
+            if (!apiResponse.ok) throw new Error(apiData.error || 'Server menolak permintaan memulai/melanjutkan ujian.');
             if (!Array.isArray(apiData.questions) || !apiData.questions.length || !apiData.attemptId) throw new Error('Respons server tidak lengkap. Hubungi pengawas.');
             examState.attemptId = apiData.attemptId;
+            examState.expiresAt = apiData.expiresAt;
+            examState.kelasTerpilih = kelasSiswa;
             examState.arraySoal = apiData.questions;
             const expiresAt = new Date(apiData.expiresAt).getTime();
             examState.durasiDetik = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
@@ -277,10 +280,13 @@ document.getElementById('btn-verifikasi').onclick = async () => {
         if (savedData) {
             try {
                 const parsed = JSON.parse(savedData);
-                if (parsed.jawabanSiswa) examState.jawabanSiswa = parsed.jawabanSiswa;
-                if (parsed.raguRagu) examState.raguRagu = parsed.raguRagu;
+                if (parsed.attemptId === examState.attemptId && parsed.mataPelajaran === examState.mapelTerpilih && parsed.kelas === kelasSiswa) {
+                    if (parsed.jawabanSiswa) examState.jawabanSiswa = parsed.jawabanSiswa;
+                    if (parsed.raguRagu) examState.raguRagu = parsed.raguRagu;
+                }
             } catch(e) { console.error("Gagal memuat autosave", e); }
         }
+        simpanJawabanLokal();
 
         // --- MASUK KE RUANG UJIAN ---
         SecurityManager.startStrictExamMode();
